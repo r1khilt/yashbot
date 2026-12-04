@@ -11,13 +11,13 @@ _Last updated: 2026-12-04 by Rikhil's Claude session._
 | Area | Files | Owner | Status |
 |---|---|---|---|
 | Scene / robot / infra | `yashbot/scene.py`, `yashbot/robot.py`, `pyproject.toml`, `README.md`, `STATUS.md` | Rikhil's Claude | done |
-| Room model | `yashbot/room.py`, constants in `yashbot/spec.py` | Rikhil's Claude (room agent) | 🟡 in progress: movable chairs, hamper camera, lighting contrast |
-| Env + tasks | `yashbot/env.py`, `yashbot/tasks.py`, `yashbot/__init__.py`, `tests/test_env.py`, `scripts/rollout.py` | Rikhil's Claude (env agent) | 🟡 in progress: crouch/lean so the robot can reach the floor |
-| Visuals | `yashbot/viz.py`, `scripts/view.py`, `scripts/render.py`, `tests/test_viz.py`, `media/` | Rikhil's Claude (visuals agent) | ✅ done, media gets re-rendered after the room lands |
+| Room model | `yashbot/room.py`, constants in `yashbot/spec.py` | Rikhil's Claude (room agent) | ✅ done: full room, movable chairs, light switch really darkens the room |
+| Env + tasks | `yashbot/env.py`, `yashbot/tasks.py`, `yashbot/__init__.py`, `tests/test_env.py`, `scripts/rollout.py` | Rikhil's Claude (env agent) | ✅ done: 5 tasks, holonomic and free base modes, crouch/lean |
+| Visuals | `yashbot/viz.py`, `scripts/view.py`, `scripts/render.py`, `tests/test_viz.py`, `media/` | Rikhil's Claude (visuals agent) | ✅ done |
 | Policies / training | e.g. `train/`, `policies/` (create them) | **unclaimed** | not started. Rishabh, want it? |
 
-`main` currently has only the skeleton. The room, env, tasks and visuals land in the next
-push, once the two 🟡 rows finish. Until then, don't start editing those files.
+Everything above is on `main`, and the tests pass (32). Nobody is actively editing the ✅ rows,
+but claim one before you change it.
 
 ## Rules
 1. **Claim before you edit.** Put your name on a row (or add a row), commit, and push
@@ -43,9 +43,9 @@ push, once the two 🟡 rows finish. Until then, don't start editing those files
       and colors for the robot skin → `refs/yash/`. Ask him first.
 
 ## Known issues
-- In holonomic mode the legs are locked at stand, so the hands can't get below about 0.5 m.
-  That makes laundry and trash impossible for now. The env agent is adding a crouch and lean
-  action to fix it.
+- Holonomic crouch: the arm has to be raised before a deep crouch, or it gets pinned behind the
+  knee. The base clamp only checks the pelvis, so a leaning torso can still bump furniture.
+- The fridge door hinges on its entry side (the spec's side was blocked by the loft post).
 - Reward weights are untuned.
 - Policies trained in `free` mode will have to learn to balance first. Random actions fall
   within about 1–2 s.

@@ -1,0 +1,25 @@
+"""YashBot: a Unitree G1 doing chores in a MuJoCo model of our dorm room.
+
+Importing the package registers one gym id per task (holonomic base by default):
+  YashBot-LightsOff-v0, YashBot-CloseDoor-v0, YashBot-CloseFridge-v0, YashBot-Laundry-v0,
+  YashBot-Trash-v0
+e.g. gymnasium.make("YashBot-CloseDoor-v0", base_mode="free", render_mode="rgb_array").
+"""
+import gymnasium
+
+from .tasks import TASKS
+
+for _task in TASKS:
+    _id = "YashBot-" + "".join(w.capitalize() for w in _task.split("_")) + "-v0"
+    if _id not in gymnasium.registry:
+        gymnasium.register(id=_id, entry_point="yashbot.env:YashBotEnv", kwargs={"task": _task})
+
+
+def __getattr__(name):  # lazy, so `import yashbot.room` etc. doesn't build/import the env
+    if name == "YashBotEnv":
+        from .env import YashBotEnv
+        return YashBotEnv
+    raise AttributeError(name)
+
+
+__all__ = ["YashBotEnv", "TASKS"]

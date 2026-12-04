@@ -39,7 +39,8 @@ def build_spec(robot: bool = True, base_mode: str = "holonomic") -> mujoco.MjSpe
             spec.worldbody.add_body(name="base_mocap", mocap=True, pos=spawn)
             spec.add_equality(name="base_weld", type=mujoco.mjtEq.mjEQ_WELD,
                               objtype=mujoco.mjtObj.mjOBJ_BODY, name1="base_mocap", name2="pelvis",
-                              solref=[0.02, 1])
+                              # stiff: pelvis tracks the mocap within ~3 mm (default lags ~15 cm)
+                              solref=[0.005, 1], solimp=[0.95, 0.99, 0.001, 0.5, 2])
     return spec
 
 

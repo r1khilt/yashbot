@@ -24,7 +24,12 @@ import numpy as np
 
 ROOM = dict(L=4.19, W=4.01, H=2.72, wallT=0.15, baseH=0.10)
 
-DOOR = dict(z0=0.12, w=0.91, h=2.03, leafT=0.045, hingeZ=1.03, maxOpenDeg=96, leverY=1.00)
+DOOR = dict(z0=0.12, w=0.91, h=2.03, leafT=0.045, hingeZ=1.03, maxOpenDeg=96, leverY=1.00,
+            casingW=0.075, casingT=0.018, peepY=1.50,
+            # sim-only: the hinge pin sits this far proud of the closed leaf's room face (room +x).
+            # With the pin exactly at the jamb, any swing past 90 deg drives the leaf into closet
+            # partition 0 (which starts at hingeZ); 7.5 cm of offset clears it over the full 96 deg.
+            pivotX=0.075)
 
 WINDOW = dict(z0=0.20, w=3.61, y0=0.78, h=1.64, frameT=0.05, frameD=0.11,
               mullions=[1.20, 2.41], transomY=1.20, sillD=0.14, sillT=0.03)
@@ -33,15 +38,24 @@ CEIL = dict(ribW=0.14, ribD=0.20, ribZ=[0.48, 1.24, 2.00, 2.76, 3.52], beamD=0.3
 
 ENTRY = dict(x1=1.16, z1=1.08)  # lino patch at the door corner
 
-BED = dict(L=2.13, W=1.01, mattL=2.03, mattW=0.91, mattH=0.18, postW=0.078, railH=0.14,
-           bunk=dict(deckLo=0.40, deckHi=1.50, postH=2.02),
-           loft=dict(deck=1.58, postH=2.02))
+CURTAIN = dict(drop=1.65, z0=WINDOW["z0"], z1=WINDOW["z0"] + WINDOW["w"],
+               bunchW=0.26, folds=6, foldD=0.036)  # panels stacked back at both jambs
+
+BED = dict(L=2.13, W=1.01, mattL=2.03, mattW=0.91, mattH=0.18, postW=0.078, postD=0.078,
+           railH=0.14, rungN=4, rungY0=0.36,
+           bunk=dict(deckLo=0.40, deckHi=1.50, postH=2.02, guardH=0.30),
+           loft=dict(deck=1.58, postH=2.02, guardH=0.30))
+
+LADDER = dict(w=0.40, railW=0.075, railT=0.035, rungT=0.032, rungN=4)
 
 CLOSET = dict(z0=1.03, bayW=1.37, partT=0.08, bays=2, depth=0.62, headerY=2.06,
-              shelfY=1.88, rodY=1.66)
+              shelfY=1.88, rodY=1.66, mirror=dict(w=0.34, h=1.42, y0=0.42))
 
 DRESSER = dict(w=0.62, d=0.52, h=0.72, drawers=4)
-DESK = dict(w=1.07, d=0.61, topT=0.035, h=0.75, pedW=0.40)
+DESK = dict(w=1.07, d=0.61, topT=0.035, h=0.75, pedW=0.40, kneeH=0.62, modestyT=0.018)
+# Two full 1.07 m desks (2.14 m) don't fit between the loft's end-frame posts (1.974 m clear),
+# so the two under-loft desks are trimmed to share that span.
+LOFT_DESK_W = round((BED["L"] - 2 * BED["postW"]) / 2 - 0.004, 3)
 CHAIR = dict(seatH=0.46, seatW=0.47, seatD=0.45, backH=0.52, baseR=0.30)
 FRIDGE = dict(w=0.48, d=0.50, h=0.87)      # black MicroChill
 MICROWAVE = dict(w=0.48, d=0.38, h=0.28)   # sits on the fridge
@@ -55,16 +69,27 @@ LAYOUT = dict(
     bunk=dict(x=BED_X, z=ROOM["W"] - 0.02),
     dresserBunk=dict(x=BED_X - DRESSER["w"] - 0.02, z=ROOM["W"] - 0.02),
     fridge=dict(x=BED_X - FRIDGE["w"] - 0.02, z=0.02),
-    deskA=dict(cx=BED_X + DESK["w"] / 2, z=0.02 + DESK["d"] / 2),
-    deskB=dict(cx=BED_X + DESK["w"] * 1.5, z=0.02 + DESK["d"] / 2),
-    chairA=dict(x=BED_X + DESK["w"] / 2, z=1.18, rotY=pi),
-    chairB=dict(x=BED_X + DESK["w"] * 1.5, z=1.18, rotY=pi),
+    deskA=dict(cx=BED_X + BED["postW"] + 0.002 + LOFT_DESK_W / 2, z=0.02 + DESK["d"] / 2),
+    deskB=dict(cx=BED_X + BED["postW"] + 0.006 + LOFT_DESK_W * 1.5, z=0.02 + DESK["d"] / 2),
+    # chairs sit in front of each desk's knee space; B also stays clear of the loft ladder
+    chairA=dict(x=2.33, z=1.18, rotY=pi),
+    chairB=dict(x=3.25, z=1.18, rotY=pi),
     desk3=dict(cz=2.08),
-    chair3=dict(x=3.51, z=2.08, rotY=pi / 2),
+    # pulled back from 3.51: the chairs are free bodies now and a seat must not start inside desk 3
+    chair3=dict(x=3.36, z=2.08, rotY=pi / 2),
     radiator=dict(cz=2.005),
     lightbox=dict(x=2.10, z=2.38),
     switch=dict(x=0.18, y=1.15),  # on the LOFT wall (z=0), faces +z
     corkboard=dict(x0=BED_X + 0.08, x1=BED_X + BED["L"] - 0.08, y0=0.98, y1=1.42),
+    outlets=[dict(wall="loft", x=1.75, y=0.35), dict(wall="loft", x=4.02, y=0.35),
+             dict(wall="loft", x=0.34, y=1.04), dict(wall="window", z=0.42, y=0.35),
+             dict(wall="window", z=3.60, y=0.35)],
+    sprinklers=[dict(x=1.45, z=2.42), dict(x=3.08, z=1.05)],
+    smoke=dict(x=0.75, z=0.85),
+    # ladders (x = ladder centerline). Loft: angled, at the window end (ref 9.32.55).
+    # Bunk: near-vertical at the foot end (ref 9.30.59) so its feet stay out of floor_clear.
+    loftLadder=dict(x=BED_X + BED["L"] - BED["postW"] - 0.002 - LADDER["w"] / 2, lean=0.30),
+    bunkLadder=dict(x=BED_X + 0.30, lean=0.05),
     # --- sim-only props (not in the Three.js spec) ---
     hamper=dict(x=0.85, z=3.62, r=0.20, h=0.55),     # between closet front and bunk dresser
     trash_bin=dict(x=1.20, z=0.26, r=0.17, h=0.45),  # entry corner, outside the door swing
@@ -79,6 +104,7 @@ COLORS = dict(  # 0xRRGGBB, from the Three.js spec
     blanket=0x9aa1aa, pillow=0xfaf8f2, chairBlack=0x232527, fridge=0x18181a,
     curtain=0xc7b08c, partition=0xf4f2ec, cork=0xc09a63, radiator=0xe9e6de,
     lightLens=0xf5f2e8,
+    brushed=0xb7babd, sheet=0xe9e6df, chairBase=0x1b1c1e, brace=0xd7d9da, neighbor=0xcfc8bb,
 )
 
 
