@@ -38,7 +38,9 @@ Training code in a new `train/` directory is safe to start; target the gym ids, 
 5. When you finish or get blocked, update your row and the sections below.
 
 ## Open questions (need humans)
-- [x] Room scan + walkthrough video: received. The scan measures about 4.24 × 4.15 m, with a
+- [x] Room scan + walkthrough video: received, and uploaded as release assets (too big for git):
+      `gh release download room-data-v1 --repo r1khilt/yashbot --dir refs/room` (`refs/` is
+      gitignored). The scan measures about 4.24 × 4.15 m, with a
       ceiling around 2.85 m.
 - [ ] Photos of our actual stuff (posters, rug, lights, desk stuff) → `refs/room/`.
 - [ ] Which bed, desk and closet are Yash's.
