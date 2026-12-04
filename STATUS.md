@@ -17,6 +17,8 @@ _Last updated: 2026-12-04 by Rikhil's Claude session (scan room + Yash skin land
 | **Real room from 3D scan** (new default room) | `yashbot/rooms/yash_room*.py`, `tools/import_scan.py`, `assets/yash_room/` | Rikhil's Claude (scan agent) | ✅ done: default room; scan visuals, ~50 collision proxies, real door/fridge/switch/hamper/bin |
 | **Multi-room refactor** | `scene.py`, `env.py`, `tasks.py`, `__init__.py`, `viz.py`, `yashbot/rooms/__init__.py`, `rooms/units_triple.py` (moved from `room.py`), `scripts/`, `tests/` | Rikhil's Claude (refactor agent) | ✅ done: `room=` everywhere, per-room LAYOUT (MuJoCo coords), tests parametrized over rooms |
 | **Yash skin** (his face, hair, Brazil jersey on the G1; visual only, physics unchanged) | `yashbot/skins/`, `assets/yash/`, `tests/test_skin.py` | Rikhil's Claude (skin agent) | ✅ done: on by default (`skin=None` for stock G1) |
+| **Clean rebuild of our room** (scan looked rough → parametric geometry at scan measurements + photo textures from the video; scan kept as `yash_room_scan`) | `yashbot/rooms/yash_room*.py`, `rooms/__init__.py`, `media/` | Rikhil's Claude (rebuild agent) | 🟡 in progress |
+| **Photo textures from the walkthrough video** | `assets/yash_room_photos/`, `tools/extract_textures.py` | Rikhil's Claude (texture agent) | 🟡 in progress |
 | Policies / training | e.g. `train/`, `policies/` (create them) | **unclaimed** | not started. Rishabh, want it? |
 
 Everything is on `main`, and the full suite passes (72 tests across both rooms). The default
