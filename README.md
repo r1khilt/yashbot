@@ -12,7 +12,7 @@ from an iPhone 3D scan of our actual room.
 
 ```sh
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -e ".[dev]"
+uv pip install --python .venv/bin/python -e ".[dev]"   # must be editable (-e): rooms load assets/ from the repo
 .venv/bin/python -m pytest -q        # first run downloads the G1 model (~38 MB, cached in ~/.cache/yashbot)
 ```
 
