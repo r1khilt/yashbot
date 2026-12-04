@@ -16,6 +16,7 @@ _Last updated: 2026-12-04 by Rikhil's Claude session._
 | Visuals | `yashbot/viz.py`, `scripts/view.py`, `scripts/render.py`, `tests/test_viz.py`, `media/` | Rikhil's Claude (visuals agent) | ✅ done |
 | **Real room from 3D scan** (new default room) | `yashbot/rooms/yash_room*.py`, `tools/import_scan.py`, `assets/yash_room/` | Rikhil's Claude (scan agent) | 🟡 in progress: scan visuals, collision proxies, real door/fridge/switch |
 | **Multi-room refactor** | `scene.py`, `env.py`, `tasks.py`, `__init__.py`, `viz.py`, `yashbot/rooms/__init__.py`, `rooms/units_triple.py` (moved from `room.py`), `scripts/`, `tests/` | Rikhil's Claude (refactor agent) | 🟡 in progress: `room=` arg everywhere, per-room LAYOUT |
+| **Yash skin** (his face, hair, Brazil jersey on the G1; visual only, physics unchanged) | `yashbot/skins/`, `assets/yash/`, `tests/test_skin.py` | Rikhil's Claude (skin agent) | 🟡 in progress |
 | Policies / training | e.g. `train/`, `policies/` (create them) | **unclaimed** | not started. Rishabh, want it? |
 
 We got a real 3D scan of the room (iPhone, Quietbit) plus a walkthrough video. It's becoming the
@@ -41,8 +42,8 @@ Training code in a new `train/` directory is safe to start; target the gym ids, 
       ceiling around 2.85 m.
 - [ ] Photos of our actual stuff (posters, rug, lights, desk stuff) → `refs/room/`.
 - [ ] Which bed, desk and closet are Yash's.
-- [ ] Yash's real chore list (the current 5 tasks are guesses), plus his face photo, hoodie
-      and colors for the robot skin → `refs/yash/`. Ask him first.
+- [x] Yash photo for the robot skin: received (Brazil jersey selfie).
+- [ ] Yash's real chore list (the current 5 tasks are guesses).
 
 ## Known issues
 - Holonomic crouch: the arm has to be raised before a deep crouch, or it gets pinned behind the
