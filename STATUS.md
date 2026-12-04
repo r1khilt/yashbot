@@ -11,11 +11,11 @@ _Last updated: 2026-12-04 by Rikhil's Claude session._
 | Area | Files | Owner | Status |
 |---|---|---|---|
 | Scene / robot / infra | `yashbot/scene.py`, `yashbot/robot.py`, `pyproject.toml`, `README.md`, `STATUS.md` | Rikhil's Claude | done |
-| Room model | `yashbot/room.py`, constants in `yashbot/spec.py` | Rikhil's Claude (room agent) | ✅ done: full room, movable chairs, light switch really darkens the room |
+| Room model | `yashbot/rooms/units_triple.py`, constants in `yashbot/spec.py` | Rikhil's Claude (room agent) | ✅ done: full room, movable chairs, light switch really darkens the room |
 | Env + tasks | `yashbot/env.py`, `yashbot/tasks.py`, `yashbot/__init__.py`, `tests/test_env.py`, `scripts/rollout.py` | Rikhil's Claude (env agent) | ✅ done: 5 tasks, holonomic and free base modes, crouch/lean |
 | Visuals | `yashbot/viz.py`, `scripts/view.py`, `scripts/render.py`, `tests/test_viz.py`, `media/` | Rikhil's Claude (visuals agent) | ✅ done |
 | **Real room from 3D scan** (new default room) | `yashbot/rooms/yash_room*.py`, `tools/import_scan.py`, `assets/yash_room/` | Rikhil's Claude (scan agent) | 🟡 in progress: scan visuals, collision proxies, real door/fridge/switch |
-| **Multi-room refactor** | `scene.py`, `env.py`, `tasks.py`, `__init__.py`, `viz.py`, `yashbot/rooms/__init__.py`, `rooms/units_triple.py` (moved from `room.py`), `scripts/`, `tests/` | Rikhil's Claude (refactor agent) | 🟡 in progress: `room=` arg everywhere, per-room LAYOUT |
+| **Multi-room refactor** | `scene.py`, `env.py`, `tasks.py`, `__init__.py`, `viz.py`, `yashbot/rooms/__init__.py`, `rooms/units_triple.py` (moved from `room.py`), `scripts/`, `tests/` | Rikhil's Claude (refactor agent) | ✅ done: `room=` everywhere, per-room LAYOUT (MuJoCo coords), tests parametrized over rooms |
 | **Yash skin** (his face, hair, Brazil jersey on the G1; visual only, physics unchanged) | `yashbot/skins/`, `assets/yash/`, `tests/test_skin.py` | Rikhil's Claude (skin agent) | 🟡 in progress |
 | Policies / training | e.g. `train/`, `policies/` (create them) | **unclaimed** | not started. Rishabh, want it? |
 
@@ -30,7 +30,7 @@ Training code in a new `train/` directory is safe to start; target the gym ids, 
    claim them and go.
 2. **`git pull --rebase` before starting, and run `.venv/bin/python -m pytest -q` before pushing.**
    Keep `main` green.
-3. **Don't break the room CONTRACT.** The docstring at the top of `yashbot/room.py` lists the
+3. **Don't break the room CONTRACT.** The CONTRACT docstring in `yashbot/rooms/units_triple.py` (interface in `yashbot/rooms/__init__.py`) lists the
    joint, site and camera names the tasks depend on. Renaming one means updating `tasks.py` in
    the same commit.
 4. **Coordinates:** room geometry is written in the ROOM frame (y-up, origin at the door-side

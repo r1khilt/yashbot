@@ -3,6 +3,7 @@
   .venv/bin/mjpython scripts/view.py                     # robot standing (holonomic base)
   .venv/bin/mjpython scripts/view.py --base-mode free --door-open --lights-off
   .venv/bin/mjpython scripts/view.py --task <name> --policy random   # drive yashbot.env.YashBotEnv
+  .venv/bin/mjpython scripts/view.py --room units_triple             # another room (default: yash_room)
 
 On macOS the passive viewer needs `mjpython`; a plain `python` run re-execs itself under it.
 The ceiling (geom group 1) starts hidden; press 1 in the viewer to toggle it.
@@ -17,7 +18,7 @@ from pathlib import Path
 import mujoco
 import mujoco.viewer
 
-from yashbot import room, viz
+from yashbot import rooms, viz
 from yashbot.scene import BASE_MODES, build_model
 
 
@@ -40,7 +41,7 @@ def env_stepper(args):
         print(f"[view] yashbot.env not available ({e}); showing the static scene instead.")
         return None
     import numpy as np
-    env = YashBotEnv(task=args.task, base_mode=args.base_mode)
+    env = YashBotEnv(task=args.task, base_mode=args.base_mode, room=args.room)
     env.reset(seed=0)
     u = env.unwrapped
     zero = np.zeros(env.action_space.shape, env.action_space.dtype)
@@ -56,6 +57,7 @@ def env_stepper(args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--room", choices=rooms.ROOMS, default=rooms.DEFAULT_ROOM)
     p.add_argument("--base-mode", choices=BASE_MODES, default="holonomic")
     p.add_argument("--no-robot", action="store_true")
     p.add_argument("--door-open", action="store_true")
@@ -64,12 +66,13 @@ def main():
     p.add_argument("--policy", choices=("random", "zero"), default="random")
     args = p.parse_args()
     ensure_mjpython()
+    room = rooms.get(args.room)
 
     stepper = env_stepper(args) if args.task else None
     if stepper:
         m, d, step, dt = stepper
     else:
-        m = build_model(robot=not args.no_robot, base_mode=args.base_mode)
+        m = build_model(robot=not args.no_robot, base_mode=args.base_mode, room=args.room)
         d = viz.standing_data(m, settle=0.0)
         step, dt = (lambda: mujoco.mj_step(m, d)), m.opt.timestep
     if args.door_open:
@@ -82,7 +85,9 @@ def main():
     with mujoco.viewer.launch_passive(m, d) as v:
         with v.lock():
             v.opt.geomgroup[1] = 0  # hide the ceiling: dollhouse view from above
-            v.cam.lookat[:], v.cam.distance, v.cam.azimuth, v.cam.elevation = [0, 0, 0.8], 4.5, 90, -55
+            x0, x1, y0, y1 = room.LAYOUT["bounds"]
+            v.cam.lookat[:] = [(x0 + x1) / 2, (y0 + y1) / 2, 0.8]
+            v.cam.distance, v.cam.azimuth, v.cam.elevation = 4.5, 90, -55
         t_sim, t0 = 0.0, time.perf_counter()
         while v.is_running():
             with v.lock():

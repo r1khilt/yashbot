@@ -27,6 +27,8 @@ CONTRACT -- build_room(spec) adds these to spec.worldbody:
 sync_lights(model, data): ceiling light (+ its floor-bounce fill, light ceiling_bounce) and the
 lens glow follow the switch state. With the switch OFF the room is daylight-only: bright by the
 window, dim toward the closets.
+LAYOUT: spawn regions, container radii, task cameras and render shots in MuJoCo world coordinates
+(the room interface, see yashbot/rooms/__init__.py).
 
 Geom conventions:
   group 0  collision primitives (boxes / cylinders / one plane), also drawn
@@ -43,14 +45,49 @@ from math import cos, pi, radians, sin
 import mujoco
 import numpy as np
 
-from .spec import (BED, CEIL, CHAIR, CLOSET, CURTAIN, DESK, DOOR, DRESSER, ENTRY,
-                   FRIDGE, LADDER, LAYOUT, LIGHTBOX, LOFT_DESK_W, MICROWAVE, RADIATOR, ROOM,
+from ..spec import (BED, CEIL, CHAIR, CLOSET, CURTAIN, DESK, DOOR, DRESSER, ENTRY,
+                   FRIDGE, LADDER, LIGHTBOX, LOFT_DESK_W, MICROWAVE, RADIATOR, ROOM,
                    WINDOW, look_at_quat, rgba, size_mj, to_mj)
+from ..spec import LAYOUT as ROOM_LAYOUT  # ROOM frame; LAYOUT below is the MuJoCo-frame interface
 
 BOX, PLANE, CYL = mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_PLANE, mujoco.mjtGeom.mjGEOM_CYLINDER
 SPHERE, ELLIPSOID = mujoco.mjtGeom.mjGEOM_SPHERE, mujoco.mjtGeom.mjGEOM_ELLIPSOID
 HINGE = mujoco.mjtJoint.mjJNT_HINGE
 L, W, H, T = ROOM["L"], ROOM["W"], ROOM["H"], ROOM["wallT"]
+
+
+def _xy(x, z):
+    """ROOM-frame floor point (x, z) -> MuJoCo world (x, y)."""
+    return tuple(float(v) for v in to_mj(x, 0, z)[:2])
+
+
+def _rect(x0, x1, z0, z1):
+    """ROOM-frame floor rect -> MuJoCo world rect (x0, x1, y0, y1). ROOM +z is MuJoCo -y."""
+    (ax, ay), (bx, by) = _xy(x0, z0), _xy(x1, z1)
+    return (ax, bx, by, ay)
+
+
+_FC, _RS = ROOM_LAYOUT["floor_clear"], ROOM_LAYOUT["robot_spawn"]
+LAYOUT = dict(
+    bounds=(-L / 2, L / 2, -W / 2, W / 2),
+    floor_clear=_rect(_FC["x0"], _FC["x1"], _FC["z0"], _FC["z1"]),
+    robot_spawn=_xy(_RS["x"], _RS["z"]),
+    spawn=dict(
+        lights_off=_rect(0.30, 0.65, 0.30, 0.65),    # near the switch by the door
+        close_door=_rect(1.15, 1.60, 1.10, 1.60),    # past the open door's free edge, on its handle (push) side
+        close_fridge=_rect(0.95, 1.35, 1.15, 1.55),  # entry side of the open fridge door, facing its handle
+    ),
+    hamper_r=ROOM_LAYOUT["hamper"]["r"],
+    trash_bin_r=ROOM_LAYOUT["trash_bin"]["r"],
+    task_camera=dict(lights_off="cam_window", close_door="cam_window", close_fridge="cam_window",
+                     laundry="cam_door", trash="cam_corner"),
+    # from the bunk-dresser corner (between the closet and the bunk), looking across the robot at
+    # the loft, fridge and window
+    hero=((-L / 2 + 0.70, -W / 2 + 0.35, 1.55), (0.75, 0.65, 0.75)),
+    # dollhouse orbit above wall height, inside the footprint: from the window side, past the bunk,
+    # round to the closet side (start/sweep in degrees, CCW from +x)
+    tour=dict(center=(-0.3, 0.0, 0.5), radius=2.1, height=3.9, start=25, sweep=-165),
+)
 
 _ROLE = {
     "col": dict(contype=1, conaffinity=1, group=0),
@@ -314,20 +351,20 @@ def _ceiling(w, M):
     w.box(L - CEIL["beamW"], L + 0.01, H - CEIL["beamD"], H + 0.01, -0.01, W + 0.01, M["ceiling"], "ceil")
 
     # flush light box between the 2.00 / 2.76 ribs: steel housing + acrylic lens (contract names)
-    lb = LAYOUT["lightbox"]
+    lb = ROOM_LAYOUT["lightbox"]
     hw, hd, hh = LIGHTBOX["w"] / 2, LIGHTBOX["d"] / 2, LIGHTBOX["h"]
     w.box(lb["x"] - hw, lb["x"] + hw, H - hh + 0.008, H, lb["z"] - hd, lb["z"] + hd, M["whiteSteel"], "ceil")
     w.box(lb["x"] - hw + 0.022, lb["x"] + hw - 0.022, H - hh, H - hh + 0.008,
           lb["z"] - hd + 0.022, lb["z"] + hd - 0.022, M["lens"], "ceil", name="lightbox_lens")
 
     # sprinkler pendents + smoke detector
-    for s in LAYOUT["sprinklers"]:
+    for s in ROOM_LAYOUT["sprinklers"]:
         x, z = s["x"], s["z"]
         w.cyl((x, H - 0.014, z), (x, H, z), 0.035, M["chrome"], "ceil")
         w.cyl((x, H - 0.052, z), (x, H - 0.014, z), 0.010, M["chrome"], "ceil")
         w.cyl((x, H - 0.062, z), (x, H - 0.052, z), 0.004, M["bulb"], "ceil")
         w.cyl((x, H - 0.069, z), (x, H - 0.066, z), 0.0165, M["chrome"], "ceil")
-    sm = LAYOUT["smoke"]
+    sm = ROOM_LAYOUT["smoke"]
     w.cyl((sm["x"], H - 0.014, sm["z"]), (sm["x"], H, sm["z"]), 0.069, M["plastic"], "ceil")
     w.cyl((sm["x"], H - 0.036, sm["z"]), (sm["x"], H - 0.014, sm["z"]), 0.055, M["plastic"], "ceil")
     w.cyl((sm["x"] + 0.028, H - 0.039, sm["z"]), (sm["x"] + 0.028, H - 0.036, sm["z"]), 0.004,
@@ -466,8 +503,8 @@ def _window(w, M):
 
 # ---------------------------------------------------------------------------- radiator
 def _radiator(w, M):
-    r = w.child("radiator", (L, 0, LAYOUT["radiator"]["cz"]))
-    cz, hw, d, y0, h = LAYOUT["radiator"]["cz"], RADIATOR["w"] / 2, RADIATOR["d"], RADIATOR["y0"], RADIATOR["h"]
+    r = w.child("radiator", (L, 0, ROOM_LAYOUT["radiator"]["cz"]))
+    cz, hw, d, y0, h = ROOM_LAYOUT["radiator"]["cz"], RADIATOR["w"] / 2, RADIATOR["d"], RADIATOR["y0"], RADIATOR["h"]
     za, zb = cz - hw, cz + hw
     r.box(L - d, L, y0, y0 + h, za, zb, M["radiator"])
     xf = L - d - 0.002
@@ -706,7 +743,7 @@ def _chair(w, M, name, x, z, facing):
 
 # ---------------------------------------------------------------------------- MicroChill
 def _fridge(w, M):
-    fx, fz = LAYOUT["fridge"]["x"], LAYOUT["fridge"]["z"]
+    fx, fz = ROOM_LAYOUT["fridge"]["x"], ROOM_LAYOUT["fridge"]["z"]
     fw, fd, fh = FRIDGE["w"], FRIDGE["d"], FRIDGE["h"]
     x0, x1 = fx, fx + fw
     zback, zbody, zface = fz + 0.01, fz + fd - 0.03, fz + fd     # 0.03 .. 0.49 | door to 0.52
@@ -754,7 +791,7 @@ def _fridge(w, M):
 # ---------------------------------------------------------------------------- wall fixtures
 def _fixtures(w, spec, M):
     # light switch on the loft wall: plate (visual) + the contract rocker (same dynamics as before)
-    sw = LAYOUT["switch"]
+    sw = ROOM_LAYOUT["switch"]
     w.box(sw["x"] - 0.0375, sw["x"] + 0.0375, sw["y"] - 0.0605, sw["y"] + 0.0605, 0, 0.006, M["plastic"], "vis")
     s = w.child("light_switch_body", (sw["x"], sw["y"], 0.01))
     s.b.add_joint(name="light_switch", type=HINGE, axis=[1, 0, 0], range=[-0.3, 0.3], frictionloss=0.05,
@@ -765,7 +802,7 @@ def _fixtures(w, spec, M):
     spec.add_exclude(bodyname1="world", bodyname2="light_switch_body")
 
     # duplex outlets (plate + 2 sockets), faces into the room
-    for o in LAYOUT["outlets"]:
+    for o in ROOM_LAYOUT["outlets"]:
         if o["wall"] == "loft":
             x, y = o["x"], o["y"]
             w.box(x - 0.035, x + 0.035, y - 0.0575, y + 0.0575, 0, 0.008, M["plastic"], "vis")
@@ -779,7 +816,7 @@ def _fixtures(w, spec, M):
                       M["whiteSteel"], "vis")
 
     # cork pinboard on the loft wall under the deck, maple frame, a few pinned papers
-    cb = LAYOUT["corkboard"]
+    cb = ROOM_LAYOUT["corkboard"]
     x0, x1, y0, y1 = cb["x0"], cb["x1"], cb["y0"], cb["y1"]
     w.box(x0 + 0.02, x1 - 0.02, y0 + 0.02, y1 - 0.02, 0, 0.022, M["cork"], "vis")
     for (a0, a1, b0, b1) in ((x0, x1, y1 - 0.026, y1), (x0, x1, y0, y0 + 0.026),
@@ -810,7 +847,7 @@ def _container(w, M, name, x, z, r, h, mat, rim):
 
 
 def _props(w, M):
-    hp, tb = LAYOUT["hamper"], LAYOUT["trash_bin"]
+    hp, tb = ROOM_LAYOUT["hamper"], ROOM_LAYOUT["trash_bin"]
     _container(w, M, "hamper", hp["x"], hp["z"], hp["r"], hp["h"], "hamper", "hamperRim")
     _container(w, M, "trash_bin", tb["x"], tb["z"], tb["r"], tb["h"], "bin", "bag")
 
@@ -854,7 +891,7 @@ def _lights(spec, w, M):
     wb.add_light(name="window_bounce", type=spot, pos=to_mj(L - 0.9, 0.05, W / 2), dir=[-0.45, 0, 1],
                  diffuse=[0.30, 0.29, 0.27], specular=[0, 0, 0], attenuation=[1, 0, 0.12],
                  cutoff=85, exponent=1, castshadow=False)
-    lb = LAYOUT["lightbox"]
+    lb = ROOM_LAYOUT["lightbox"]
     wb.add_light(name="ceiling_light", type=spot,
                  pos=to_mj(lb["x"], H - LIGHTBOX["h"] - 0.012, lb["z"]), dir=[0, 0, -1],
                  diffuse=[0.76, 0.72, 0.63], specular=[0.15, 0.15, 0.13], ambient=[0.28, 0.27, 0.25],
@@ -898,32 +935,32 @@ def build_room(spec: mujoco.MjSpec) -> None:
     _closet(w, M)
 
     # beds: both heads at the window end; loft on the loft wall, bunk on the bunk wall
-    lo, bu = LAYOUT["loft"], LAYOUT["bunk"]
+    lo, bu = ROOM_LAYOUT["loft"], ROOM_LAYOUT["bunk"]
     _bed(w, M, "bed_loft", lo["x"], lo["z"], lo["z"] + BED["W"], [BED["loft"]["deck"]], BED["loft"],
-         ["duvet"], LAYOUT["loftLadder"], (lo["x"] + 0.10, lo["x"] + 0.10 + 1.42))
+         ["duvet"], ROOM_LAYOUT["loftLadder"], (lo["x"] + 0.10, lo["x"] + 0.10 + 1.42))
     _bed(w, M, "bed_bunk", bu["x"], bu["z"], bu["z"] - BED["W"], [BED["bunk"]["deckLo"], BED["bunk"]["deckHi"]],
-         BED["bunk"], ["sage", "blanket"], LAYOUT["bunkLadder"],
+         BED["bunk"], ["sage", "blanket"], ROOM_LAYOUT["bunkLadder"],
          (bu["x"] + BED["L"] - 0.10 - 1.42, bu["x"] + BED["L"] - 0.10))
-    db = LAYOUT["dresserBunk"]
+    db = ROOM_LAYOUT["dresserBunk"]
     dres = w.child("dresser_bunk", (db["x"] + DRESSER["w"] / 2, 0, db["z"] - DRESSER["d"] / 2))
     _dresser(_Frame(dres, (db["x"] + DRESSER["w"] / 2, db["z"] - DRESSER["d"]), (0, -1)), M)
 
     # desks: two under the loft (fronts +z), desk 3 backed to the window (front -x)
     dfz = 0.02 + DESK["d"]
-    _desk(w, M, "desk_a", (LAYOUT["deskA"]["cx"], dfz), (0, 1), LOFT_DESK_W, props=[_mug(-0.30, 0.20)])
-    _desk(w, M, "desk_b", (LAYOUT["deskB"]["cx"], dfz), (0, 1), LOFT_DESK_W)
+    _desk(w, M, "desk_a", (ROOM_LAYOUT["deskA"]["cx"], dfz), (0, 1), LOFT_DESK_W, props=[_mug(-0.30, 0.20)])
+    _desk(w, M, "desk_b", (ROOM_LAYOUT["deskB"]["cx"], dfz), (0, 1), LOFT_DESK_W)
     d3x = L - 0.02 - DESK["d"]
-    _desk(w, M, "desk_3", (d3x, LAYOUT["desk3"]["cz"]), (-1, 0), DESK["w"],
+    _desk(w, M, "desk_3", (d3x, ROOM_LAYOUT["desk3"]["cz"]), (-1, 0), DESK["w"],
           back_clear=(L - 0.02) - (L - RADIATOR["d"] - 0.01), props=[_laptop(-0.10, 0.30)])
     for name, key, facing in (("chair_a", "chairA", (0, -1)), ("chair_b", "chairB", (0, -1)),
                               ("chair_3", "chair3", (1, 0))):
-        _chair(w, M, name, LAYOUT[key]["x"], LAYOUT[key]["z"], facing)
+        _chair(w, M, name, ROOM_LAYOUT[key]["x"], ROOM_LAYOUT[key]["z"], facing)
 
     _fridge(w, M)
     _fixtures(w, spec, M)
     _props(w, M)
 
-    rs = LAYOUT["robot_spawn"]
+    rs = ROOM_LAYOUT["robot_spawn"]
     w.site("robot_spawn", rs["x"], 0, rs["z"], 0.03)
     _lights(spec, w, M)
     _cameras(w)

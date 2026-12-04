@@ -3,8 +3,7 @@ import imageio.v2 as imageio
 import mujoco
 import numpy as np
 
-from . import room
-from .spec import ROOM
+from . import rooms
 
 _renderers: dict = {}  # (id(model), width, height) -> mujoco.Renderer (holds a ref to its model)
 
@@ -47,33 +46,34 @@ def look_at(eye, target):
     return cam
 
 
-def orbit_cameras(n, center, radius, height, start=0.0, sweep=360.0, margin=0.25):
+def orbit_cameras(n, center, radius, height, bounds, start=0.0, sweep=360.0, margin=0.25):
     """n free cameras on an arc (degrees, CCW from +x) around `center`, all looking at it.
 
-    The pan eases in and out. Eyes are clamped to stay `margin` inside the walls, so a wide
-    radius traces the room's outline.
+    The pan eases in and out. Eyes are clamped to stay `margin` inside `bounds` (x0, x1, y0, y1,
+    a room's LAYOUT["bounds"]), so a wide radius traces the room's outline.
     """
-    hx, hy = ROOM["L"] / 2 - margin, ROOM["W"] / 2 - margin
+    x0, x1, y0, y1 = bounds
     s = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, n))
     cams = []
     for a in np.radians(start + sweep * s):
         eye = np.array([center[0] + radius * np.cos(a), center[1] + radius * np.sin(a), height])
-        eye[:2] = np.clip(eye[:2], [-hx, -hy], [hx, hy])
+        eye[:2] = np.clip(eye[:2], [x0 + margin, y0 + margin], [x1 - margin, y1 - margin])
         cams.append(look_at(eye, center))
     return cams
 
 
-def render(model, data, camera=-1, width=1280, height=720, hide_ceiling=False):
-    """uint8 (height, width, 3) image. `camera`: name, id, or MjvCamera (-1 = default free camera)."""
+def render(model, data, camera=-1, width=1280, height=720, hide_ceiling=False, room=rooms.DEFAULT_ROOM):
+    """uint8 (height, width, 3) image. `camera`: name, id, or MjvCamera (-1 = default free camera).
+    `room`: the room the model was built with (its sync_lights runs before rendering)."""
     key = (id(model), width, height)
     if key not in _renderers:
         g = model.vis.global_
         g.offwidth, g.offheight = max(g.offwidth, width), max(g.offheight, height)
         _renderers[key] = mujoco.Renderer(model, height, width)
     r = _renderers[key]
-    room.sync_lights(model, data)
+    rooms.get(room).sync_lights(model, data)
     opt = mujoco.MjvOption()
-    opt.geomgroup[1] = not hide_ceiling  # room.py keeps the ceiling in geom group 1
+    opt.geomgroup[1] = not hide_ceiling  # rooms keep the ceiling in geom group 1 (CONTRACT)
     opt.sitegroup[:] = 0  # task sites (robot_spawn, handles, openings) would draw as marker spheres
     r.update_scene(data, camera, opt)
     return r.render()

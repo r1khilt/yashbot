@@ -1,35 +1,35 @@
-"""Compose the room + Unitree G1 into one MuJoCo model."""
+"""Compose a room + Unitree G1 into one MuJoCo model."""
 import mujoco
 import numpy as np
 
-from . import room
+from . import rooms
 from .robot import ensure_g1
-from .spec import LAYOUT, to_mj
 
 PELVIS_Z = 0.793  # menagerie 'stand' keyframe height
 BASE_MODES = ("holonomic", "free")
 
 
-def build_spec(robot: bool = True, base_mode: str = "holonomic") -> mujoco.MjSpec:
-    """Room (+ G1 standing at robot_spawn).
+def build_spec(robot: bool = True, base_mode: str = "holonomic", room: str = rooms.DEFAULT_ROOM) -> mujoco.MjSpec:
+    """Room (+ G1 standing at the room's LAYOUT["robot_spawn"]).
 
+    room: a name from yashbot.rooms.ROOMS
     base_mode:
       holonomic  pelvis welded to mocap body `base_mocap`; move the robot by moving the mocap
                  (manipulation without needing a walking policy)
       free       full floating base; the policy has to balance/walk itself
     """
     assert base_mode in BASE_MODES, base_mode
+    rm = rooms.get(room)
     spec = mujoco.MjSpec.from_file(str(ensure_g1())) if robot else mujoco.MjSpec()
-    spec.modelname = "yashbot_unit_triple"
-    room.build_room(spec)
+    spec.modelname = "yashbot_" + rm.__name__.rpartition(".")[2]
+    rm.build_room(spec)
 
     spec.visual.global_.offwidth = 1920
     spec.visual.global_.offheight = 1080
     spec.visual.quality.shadowsize = 4096
 
     if robot:
-        rs = LAYOUT["robot_spawn"]
-        spawn = to_mj(rs["x"], PELVIS_Z, rs["z"])
+        spawn = np.array([*rm.LAYOUT["robot_spawn"], PELVIS_Z])
         spec.body("pelvis").pos = spawn
         key = spec.key("stand")
         q = np.array(key.qpos)
@@ -44,5 +44,5 @@ def build_spec(robot: bool = True, base_mode: str = "holonomic") -> mujoco.MjSpe
     return spec
 
 
-def build_model(robot: bool = True, base_mode: str = "holonomic") -> mujoco.MjModel:
-    return build_spec(robot, base_mode).compile()
+def build_model(robot: bool = True, base_mode: str = "holonomic", room: str = rooms.DEFAULT_ROOM) -> mujoco.MjModel:
+    return build_spec(robot, base_mode, room).compile()

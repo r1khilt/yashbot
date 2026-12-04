@@ -14,6 +14,9 @@ Control runs at 50 Hz. Every action entry is in [-1, 1].
 
 Joint targets: a=0 is the stand pose, a=+1/-1 the upper/lower joint limit (piecewise linear).
 
+room: a name from yashbot.rooms.ROOMS (default DEFAULT_ROOM). The env reads the room's geometry only
+through its CONTRACT names and its LAYOUT (see yashbot/rooms/__init__.py).
+
 Observation (float32), in order:
   base pos (3, world), yaw sin/cos (2), gravity in base frame (3), base lin vel (3) and ang vel (3)
   in base frame, [holonomic only: crouch depth (m) and pelvis pitch (rad), 2], controlled joint
@@ -26,10 +29,9 @@ import gymnasium as gym
 import mujoco
 import numpy as np
 
-from . import room
+from . import rooms
 from .robot import LEGS, WAIST, arm, hand
 from .scene import build_spec
-from .spec import ROOM
 from .tasks import TASKS
 
 CTRL_DT = 0.02
@@ -54,19 +56,20 @@ class YashBotEnv(gym.Env):
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": int(1 / CTRL_DT)}
 
     def __init__(self, task="lights_off", base_mode="holonomic", render_mode=None, camera=None,
-                 width=640, height=480, max_episode_steps=None):
+                 width=640, height=480, max_episode_steps=None, room=rooms.DEFAULT_ROOM):
         assert task in TASKS, f"unknown task {task!r}; choose from {list(TASKS)}"
         assert base_mode in ("holonomic", "free"), base_mode
         assert render_mode is None or render_mode in self.metadata["render_modes"], render_mode
         self.task = TASKS[task]()
+        self.room = rooms.get(room)
         self.base_mode = base_mode
         self.holonomic = base_mode == "holonomic"
         self.render_mode = render_mode
-        self.camera = camera or self.task.camera
+        self.camera = camera or self.room.LAYOUT["task_camera"][task]
         self.width, self.height = width, height
         self.max_episode_steps = max_episode_steps or self.task.max_episode_steps
 
-        spec = build_spec(robot=True, base_mode=base_mode)
+        spec = build_spec(robot=True, base_mode=base_mode, room=room)
         for side, sy in (("left", -1), ("right", 1)):
             spec.body(f"{side}_wrist_yaw_link").add_site(
                 name=f"{side}_palm", pos=[PALM_POS[0], sy * PALM_POS[1], PALM_POS[2]], size=[0.015, 0, 0])
@@ -121,7 +124,7 @@ class YashBotEnv(gym.Env):
                 break
         else:
             raise RuntimeError(f"{type(self.task).__name__}: no collision-free spawn in 100 tries")
-        room.sync_lights(m, d)
+        self.room.sync_lights(m, d)
         self._steps = 0
         if self.render_mode == "human":
             self.render()
@@ -137,7 +140,7 @@ class YashBotEnv(gym.Env):
             a = a[5:]
         d.ctrl[self._act] = self._stand + np.where(a >= 0, a * self._up, a * self._down)
         mujoco.mj_step(m, d, nstep=self.frame_skip)
-        room.sync_lights(m, d)
+        self.room.sync_lights(m, d)
         self._steps += 1
 
         parts = self.task.reward(self)
@@ -231,7 +234,8 @@ class YashBotEnv(gym.Env):
 
     def base_is_free(self, xy):
         """True if world xy is open floor for the pelvis (BASE_RADIUS from walls and static furniture)."""
-        i, j = np.floor((np.asarray(xy) + [ROOM["L"] / 2, ROOM["W"] / 2]) / GRID_RES).astype(int)
+        x0, _, y0, _ = self.room.LAYOUT["bounds"]
+        i, j = np.floor((np.asarray(xy) - [x0, y0]) / GRID_RES).astype(int)
         nx, ny = self._free_grid.shape
         return bool(0 <= i < nx and 0 <= j < ny and self._free_grid[i, j])
 
@@ -305,14 +309,14 @@ class YashBotEnv(gym.Env):
         return np.stack([world.min(1), world.max(1)], axis=1)
 
     def _open_floor_grid(self):
-        """Boolean grid over the room interior: True where the pelvis can be without the robot body
-        hitting walls or static furniture (inflated by BASE_RADIUS)."""
+        """Boolean grid over the room interior (LAYOUT["bounds"]): True where the pelvis can be without
+        the robot body hitting walls or static furniture (inflated by BASE_RADIUS)."""
         m = self.model
-        hx, hy = ROOM["L"] / 2, ROOM["W"] / 2
-        X, Y = np.meshgrid(np.arange(-hx, hx, GRID_RES) + GRID_RES / 2,
-                           np.arange(-hy, hy, GRID_RES) + GRID_RES / 2, indexing="ij")
+        x0, x1, y0, y1 = self.room.LAYOUT["bounds"]
+        X, Y = np.meshgrid(np.arange(x0, x1, GRID_RES) + GRID_RES / 2,
+                           np.arange(y0, y1, GRID_RES) + GRID_RES / 2, indexing="ij")
         r = BASE_RADIUS
-        free = (np.abs(X) <= hx - r) & (np.abs(Y) <= hy - r)
+        free = (X >= x0 + r) & (X <= x1 - r) & (Y >= y0 + r) & (Y <= y1 - r)
         aabb = self._geom_world_aabb()
         static = m.body_weldid[m.geom_bodyid] == 0
         collides = (m.geom_contype | m.geom_conaffinity) > 0
