@@ -17,12 +17,13 @@ _Last updated: 2026-12-04 by Rikhil's Claude session (scan room + Yash skin land
 | **Real room from 3D scan** (new default room) | `yashbot/rooms/yash_room*.py`, `tools/import_scan.py`, `assets/yash_room/` | Rikhil's Claude (scan agent) | ✅ done: default room; scan visuals, ~50 collision proxies, real door/fridge/switch/hamper/bin |
 | **Multi-room refactor** | `scene.py`, `env.py`, `tasks.py`, `__init__.py`, `viz.py`, `yashbot/rooms/__init__.py`, `rooms/units_triple.py` (moved from `room.py`), `scripts/`, `tests/` | Rikhil's Claude (refactor agent) | ✅ done: `room=` everywhere, per-room LAYOUT (MuJoCo coords), tests parametrized over rooms |
 | **Yash skin** (his face, hair, Brazil jersey on the G1; visual only, physics unchanged) | `yashbot/skins/`, `assets/yash/`, `tests/test_skin.py` | Rikhil's Claude (skin agent) | ✅ done: on by default (`skin=None` for stock G1) |
-| **Clean rebuild of our room** (scan looked rough → parametric geometry at scan measurements + photo textures from the video; scan kept as `yash_room_scan`) | `yashbot/rooms/yash_room*.py`, `rooms/__init__.py`, `media/` | Rikhil's Claude (rebuild agent) | 🟡 in progress |
-| **Photo textures from the walkthrough video** | `assets/yash_room_photos/`, `tools/extract_textures.py` | Rikhil's Claude (texture agent) | 🟡 in progress |
+| **Clean rebuild of our room** (scan looked rough → parametric geometry at scan measurements + photo textures from the video; scan kept as `yash_room_scan`) | `yashbot/rooms/yash_room*.py`, `rooms/__init__.py`, `media/` | Rikhil's Claude (rebuild agent) | ✅ done: new default `yash_room`; scan kept as `yash_room_scan`; shared numbers in `yash_room_common.py` |
+| **Photo textures from the walkthrough video** | `assets/yash_room_photos/`, `tools/extract_textures.py` | Rikhil's Claude (texture agent) | ✅ done: 19 textures + 22 sampled colors; frames with people are excluded |
 | Policies / training | e.g. `train/`, `policies/` (create them) | **unclaimed** | not started. Rishabh, want it? |
 
-Everything is on `main`, and the full suite passes (72 tests across both rooms). The default
-room is our scanned room (`room="yash_room"`), with the Yash skin on. Nobody is actively editing
+Everything is on `main`, and the full suite passes (105 tests across 3 rooms). The default room
+`yash_room` is our room rebuilt clean: scan measurements plus video photo textures. The Yash skin
+is on. Nobody is actively editing
 anything. **Policies/training is the open row**: start in a new `train/` directory and use the
 gym ids.
 
@@ -50,8 +51,8 @@ gym ids.
 - [ ] Yash's real chore list (the current 5 tasks are guesses).
 
 ## Known issues
-- The scan has ragged or missing patches (glass, dark objects). There are backing walls behind
-  it, and collisions use the fitted proxy boxes, so this is visual only.
+- `yash_room_scan` (the raw scan) is jagged and has holes. It's kept for reference; the default
+  clean room doesn't use the scan mesh.
 - The light switch location in `yash_room` is a guess: room-side end of the left closet run,
   latch side of the door. Move it if the real one is somewhere else.
 - Holonomic crouch: the arm has to be raised before a deep crouch, or it gets pinned behind the

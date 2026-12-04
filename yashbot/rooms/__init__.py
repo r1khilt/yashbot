@@ -20,9 +20,8 @@ A room is a module `yashbot.rooms.<name>` that exposes:
                   (viz.orbit_cameras; start/sweep in degrees, default a full 360 from +x)
 """
 import importlib
-import warnings
 
-ROOMS = ("yash_room", "units_triple")
+ROOMS = ("yash_room", "yash_room_scan", "units_triple")
 DEFAULT_ROOM = "yash_room"
 
 
@@ -30,12 +29,4 @@ def get(name: str = DEFAULT_ROOM):
     """The room module yashbot.rooms.<name>, imported on first use."""
     if name not in ROOMS:
         raise ValueError(f"unknown room {name!r}; choose from {ROOMS}")
-    try:
-        return importlib.import_module(f"{__name__}.{name}")
-    except Exception as e:
-        # TEMPORARY while yash_room is being built: the default falls back to the Units triple.
-        if name != DEFAULT_ROOM:
-            raise
-        warnings.warn(f"default room {name!r} failed to import ({type(e).__name__}: {e}); "
-                      "falling back to 'units_triple'")
-        return get("units_triple")
+    return importlib.import_module(f"{__name__}.{name}")

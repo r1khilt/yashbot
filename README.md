@@ -2,7 +2,8 @@
 
 Our roommate Yash is never here. So we're training a Unitree G1 humanoid to do his
 chores instead. It wears his face and his Brazil jersey, and it lives in a physics sim built
-from an iPhone 3D scan of our actual room.
+from our actual room: measured with an iPhone 3D scan, and textured with photos from a walkthrough
+video.
 
 ![hero](media/hero.png)
 
@@ -32,7 +33,8 @@ bit-identical with and without it. Use `skin=None` for the stock G1.
 ```sh
 .venv/bin/mjpython scripts/view.py                          # interactive viewer (macOS needs mjpython)
 .venv/bin/mjpython scripts/view.py --task laundry --policy random
-.venv/bin/python scripts/render.py                          # regenerate everything in media/
+.venv/bin/python scripts/render.py                          # regenerate media/ (add --room <name> for other rooms)
+.venv/bin/python scripts/render_extras.py                   # collision-overlay + moving-parts images
 .venv/bin/python scripts/rollout.py --task close_door --episodes 3 --video out/door.mp4
 ```
 
@@ -43,7 +45,8 @@ import gymnasium as gym
 import yashbot  # registers the envs
 
 env = gym.make("YashBot-LightsOff-v0", render_mode="rgb_array")   # options: base_mode="free",
-                                                                  # room="units_triple", skin=None
+                                                                  # room="yash_room_scan" | "units_triple",
+                                                                  # skin=None
 obs, info = env.reset(seed=0)
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
 info["is_success"]
@@ -79,25 +82,39 @@ container). The exact layout is documented at the top of `yashbot/env.py`.
 
 ## The rooms
 
-### `yash_room` (default): our actual room, from a 3D scan
+### `yash_room` (default): our actual room, rebuilt clean
 
 ![views](media/views.png)
 
-An iPhone scan (Quietbit), straightened, centered and cropped by `tools/import_scan.py` into
-`assets/yash_room/`. It measures 4.24 × 4.15 m, with a 2.87 m ceiling.
-- **What you see is the scan:** the bunk, the loft over the desk, the closets with our actual
-  clothes, the desks, chairs and floor clutter. It's visual only.
-- **Collision:** about 50 invisible boxes fitted to the scan (red overlay below).
-- **Moving parts:** the green door, the mini fridge door, the light switch, the hamper, the blue
-  bin, the laundry and the trash bag. These are real bodies; the scanned copies are cut out of
-  the mesh at build time.
+Clean geometry for every piece of our room, each at the size and position the iPhone scan
+measured (4.24 × 4.15 m, 2.87 m ceiling), with photo textures taken from our walkthrough video:
+- **Furniture:** the bunk and loft (with ladders), the loft desk, the window desk, the dressers,
+  both closet runs, the open shelving and the green door in its alcove.
+- **Our stuff, from the video:** the clothes in both closets, the shelf contents, the bedding, the
+  dual monitors and laptop, the Artemis poster, the Cal and Berkeley Engineering pennants, the
+  fridge, the microwave and the carpet.
+- **Moving parts:** the door, fridge door and light switch move, and the chairs roll. The hamper,
+  blue bin, laundry and trash bag are real bodies.
 - **Lights:** flipping the switch really darkens the room.
-
-![proxies](media/yash_room_proxies.png)
 
 ![lights](media/lights.png)
 
-The raw scan and the walkthrough video are too big for git, so they're attached to a release:
+![collision](media/yash_room_proxies.png)
+
+- **Shared numbers:** all measurements live in `yashbot/rooms/yash_room_common.py`, which both
+  versions of our room use.
+- **Textures:** `tools/extract_textures.py` re-extracts them from the video into
+  `assets/yash_room_photos/`. It skips every frame with a person in it.
+
+### `yash_room_scan`: the raw iPhone scan
+
+![scan](media/yash_room_scan_views.png)
+
+The same room, drawn straight from the scan (`tools/import_scan.py` → `assets/yash_room/`),
+with invisible collision boxes fitted to it. It has more real clutter, but it's jagged and has
+holes. Use `room="yash_room_scan"`.
+
+The raw scan and walkthrough video are too big for git, so they're attached to a release:
 ```sh
 gh release download room-data-v1 --repo r1khilt/yashbot --dir refs/room
 ```
@@ -113,7 +130,9 @@ A parametric model of the Berkeley Housing spec room, 4.19 × 4.01 × 2.72 m. Di
 
 ```
 yashbot/rooms/     one module per room; __init__.py documents the room interface (LAYOUT etc.)
-  yash_room.py     scanned room (assets/yash_room/, built by tools/import_scan.py)
+  yash_room.py     our room, clean geometry + video photo textures (assets/yash_room_photos/)
+  yash_room_scan.py  our room as the raw scan (assets/yash_room/, built by tools/import_scan.py)
+  yash_room_common.py  shared measurements, LAYOUT and moving parts for both
   units_triple.py  hand-modeled room; its docstring is the CONTRACT (joint/site/camera names)
 yashbot/spec.py    units_triple dimensions + ROOM(y-up) -> MuJoCo(z-up) frame transform
 yashbot/skins/     the Yash skin (assets/yash/)

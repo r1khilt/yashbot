@@ -1,0 +1,238 @@
+{
+  "textures": {
+    "bedding_bunk_lower": {
+      "file": "bedding_bunk_lower.jpg",
+      "size_m": [
+        0.905,
+        0.305
+      ],
+      "what": "lower-bunk comforter: white with a light/steel-blue geometric (star/petal) print (seamless tile); a navy fleece blanket lies over its foot end",
+      "where": "top of the lower bunk mattress (+x wall), x 1.17..2.12, y -0.40..1.64, z ~0.55; tile over the top and the side that drapes toward the room",
+      "tileable": true,
+      "source": "video t=58.74s (IMG_2639.mov)"
+    },
+    "bedding_bunk_upper": {
+      "file": "bedding_bunk_upper.jpg",
+      "size_m": [
+        0.202,
+        0.131
+      ],
+      "what": "upper-bunk comforter: mid-gray with white chevron/corner marks (seamless tile); a navy blanket with a white stripe lies over part of it (colors.bedding_blanket_navy)",
+      "where": "top of the upper bunk mattress (+x wall), x 1.17..2.12, y -0.40..1.64, z ~1.74; tile over the top and sides",
+      "tileable": true,
+      "source": "video t=52.79s (IMG_2639.mov)"
+    },
+    "bedding_loft": {
+      "file": "bedding_loft.jpg",
+      "size_m": [
+        0.386,
+        0.26
+      ],
+      "what": "loft bed: crumpled white duvet (seamless tile); under it a pale lavender-gray fitted sheet (colors.bedding_loft_sheet)",
+      "where": "top of the loft mattress (-x wall), x -2.12..-1.04, y -0.55..1.54, z ~1.76",
+      "tileable": true,
+      "source": "video t=32.13s (IMG_2639.mov)"
+    },
+    "carpet": {
+      "file": "carpet.jpg",
+      "size_m": [
+        0.46,
+        0.46
+      ],
+      "what": "charcoal-gray loop carpet with fine white/beige streaks (seamless tile, lighting flattened); the streaks run along the texture's v axis",
+      "where": "whole floor; lay with texture v along MuJoCo y (the streaks run toward the window), repeat every size_m",
+      "tileable": true,
+      "source": "video t=12.51s (IMG_2639.mov)"
+    },
+    "closet_left_clothes": {
+      "file": "closet_left_clothes.jpg",
+      "size_m": [
+        0.6,
+        0.7
+      ],
+      "what": "hanging clothes in the left closet run over the dresser (black, yellow, royal blue, gray-blue, white, beige shirts/jackets); hanger tops cut off",
+      "where": "entry wall, -x run, front of the clothes facing +y over the dresser: x -0.70..-1.30, z 1.07..1.77, y ~ -1.55; center ~ (-1.00, -1.55, 1.42). Further along (over the fridge) hangs a gray zip hoodie",
+      "tileable": false,
+      "source": "video t=10.24s (IMG_2639.mov)"
+    },
+    "closet_right_clothes": {
+      "file": "closet_right_clothes.jpg",
+      "size_m": [
+        1.32,
+        1.07
+      ],
+      "what": "hanging clothes in the right closet run (navy/gray puffers, rust vest, dark jackets, white shirts), rod at top",
+      "where": "entry wall, +x run, front of the hanging clothes facing +y: x 2.05..0.73, z 1.91..0.84, y ~ -1.55; center ~ (1.39, -1.55, 1.37)",
+      "tileable": false,
+      "source": "video t=39.72s, 39.91s, 40.36s (IMG_2639.mov)"
+    },
+    "desk_laptop": {
+      "file": "desk_laptop.jpg",
+      "size_m": [
+        0.356,
+        0.24
+      ],
+      "what": "open MacBook Pro 16 lid, screen on (terminal + Finder; text not legible)",
+      "where": "on the loft desk, lid facing +x; lid center ~ (-1.55, 0.05, 0.90)",
+      "tileable": false,
+      "source": "video t=64.13s (IMG_2639.mov)"
+    },
+    "desk_monitors": {
+      "file": "desk_monitors.jpg",
+      "size_m": [
+        2.0,
+        0.62
+      ],
+      "what": "loft desk from the front: two black monitors (left with a light bar; right = LG on an arm), the laptop's screen top, lamps; bottom edge = desk top at the wall",
+      "where": "vertical decal just in front of the loft-wall (-x) monitors, facing +x: x ~ -1.95, y -0.48..1.52, z 0.78..1.40; center ~ (-1.95, 0.52, 1.09)",
+      "tileable": false,
+      "source": "video t=64.13s (IMG_2639.mov)"
+    },
+    "door_front": {
+      "file": "door_front.jpg",
+      "size_m": [
+        0.855,
+        2.345
+      ],
+      "what": "lime-green (chartreuse) entry door leaf, room side: overhead closer at the top, hinges on the left, round brushed knob on the right",
+      "where": "entry wall (-y), leaf in the door alcove: x 0.50 (hinge, texture left) .. -0.355 (knob, texture right), z 0..2.345, room face y -2.07, facing +y; center ~ (0.07, -2.07, 1.17)",
+      "tileable": false,
+      "source": "video t=3.44s, 3.80s, 4.24s, 4.40s, 4.90s (IMG_2639.mov)"
+    },
+    "dresser_front": {
+      "file": "dresser_front.jpg",
+      "size_m": [
+        0.6,
+        0.85
+      ],
+      "what": "maple dorm dresser front: two doors over two drawers (the left door was ajar)",
+      "where": "left (-x) closet run, under the hanging clothes: front face y -1.52, x -0.70..-1.30, z 0..0.85, facing +y; center ~ (-1.00, -1.52, 0.425). The two right-run dressers (x 0.80..1.82) are the same model",
+      "tileable": false,
+      "source": "video t=11.14s (IMG_2639.mov)"
+    },
+    "fridge_front": {
+      "file": "fridge_front.jpg",
+      "size_m": [
+        0.43,
+        0.26
+      ],
+      "what": "top 0.26 m of the black MicroChill mini-fridge door: white 'College...' rental sticker (left), MicroChill script logo (right); the rest of the door is plain glossy black (colors.fridge)",
+      "where": "fridge front, y -1.58, x -1.36..-1.79, z 0.54..0.80 (top band of the door), facing +y; center ~ (-1.575, -1.58, 0.67)",
+      "tileable": false,
+      "source": "video t=10.24s (IMG_2639.mov)"
+    },
+    "microwave_front": {
+      "file": "microwave_front.jpg",
+      "size_m": [
+        0.47,
+        0.26
+      ],
+      "what": "black MicroChill microwave front: dark glass door with logo, chrome bar handle, keypad on the right",
+      "where": "on the mini fridge, front face at y -1.60, x -1.32..-1.79, z 0.80..1.06, facing +y; center ~ (-1.555, -1.60, 0.93)",
+      "tileable": false,
+      "source": "video t=13.71s (IMG_2639.mov)"
+    },
+    "poster_1": {
+      "file": "poster_1.jpg",
+      "size_m": [
+        0.3,
+        0.445
+      ],
+      "what": "NASA 'ARTEMIS II' poster (astronaut on black), 12x18 in",
+      "where": "bunk wall (+x), above the upper bunk's head end; center ~ (2.11, 0.21, 2.18), facing -x",
+      "tileable": false,
+      "source": "video t=53.59s (IMG_2639.mov)"
+    },
+    "poster_2": {
+      "file": "poster_2.jpg",
+      "size_m": [
+        0.26,
+        0.42
+      ],
+      "what": "navy 'Cal / UC Berkeley' pennant (gold Cal script, light-blue stripe), hung point-down; tackboard around it",
+      "where": "bunk wall (+x), above the upper bunk; center ~ (2.11, 1.07, 2.24), facing -x",
+      "tileable": false,
+      "source": "video t=53.59s (IMG_2639.mov)"
+    },
+    "poster_3": {
+      "file": "poster_3.jpg",
+      "size_m": [
+        0.245,
+        0.42
+      ],
+      "what": "navy 'UC Berkeley Engineering' pennant (gold band), hung point-down; tackboard around it",
+      "where": "bunk wall (+x), above the upper bunk; center ~ (2.11, 0.64, 2.24), facing -x",
+      "tileable": false,
+      "source": "video t=53.59s (IMG_2639.mov)"
+    },
+    "shelves_left": {
+      "file": "shelves_left.jpg",
+      "size_m": [
+        0.66,
+        0.72
+      ],
+      "what": "white open shelving, two bays: toiletries (Aveeno, spray bottle) + black duffel bag on the middle shelf (at v = 0.30 m from the top of the image), detergent, deodorants, hair wax on the shelf below (v = 0.70); shelf pitch ~0.40 m",
+      "where": "door alcove, left (-x) end wall, facing +x (toward the door's knob side): plane x ~ -0.38, y -2.02 (texture left, door side) .. -1.38 (right), z ~ 0.75..1.49 (middle shelf at z ~ 1.19); center ~ (-0.38, -1.70, 1.12). Lower bays hold books (not captured)",
+      "tileable": false,
+      "source": "video t=2.12s (IMG_2639.mov)"
+    },
+    "wall_tackboard": {
+      "file": "wall_tackboard.jpg",
+      "size_m": [
+        0.364,
+        0.324
+      ],
+      "what": "gray-beige fabric tackboard panel that lines the walls above the beds (tileable)",
+      "where": "bunk (+x) and loft (-x) walls behind/above the mattresses, roughly z 1.4..2.4",
+      "tileable": true,
+      "source": "video t=53.59s (IMG_2639.mov)"
+    },
+    "window_view": {
+      "file": "window_view.jpg",
+      "size_m": [
+        0.233,
+        0.473
+      ],
+      "what": "window curtain: light steel-blue pleated drape, vertical folds (seamless tile). The glass itself is black at night with room reflections (colors.window_glass_night); the frame is dark bronze aluminium (colors.window_frame)",
+      "where": "window wall (+y): curtains bunched at both ends of the window (x ~ -1.25 and ~1.20), hanging from z ~2.40 to the sill (z 0.86) just inside the glass at y ~ 1.90; tile with v vertical",
+      "tileable": true,
+      "source": "video t=55.12s (IMG_2639.mov)"
+    },
+    "wood": {
+      "file": "wood.jpg",
+      "size_m": [
+        0.5,
+        0.106
+      ],
+      "what": "maple veneer of the dorm furniture (dresser drawer front), grain along u; seamless tile, lighting flattened",
+      "where": "bunk, loft bed, desks, dressers, wardrobe trim: tile with u along the long axis of each board",
+      "tileable": true,
+      "source": "video t=11.38s (IMG_2639.mov)"
+    }
+  },
+  "colors": {
+    "wall": "#E3E9EA",
+    "ceiling": "#D9DAD1",
+    "trim": "#E8EAE3",
+    "shelving": "#E5E7E1",
+    "carpet": "#7E7B76",
+    "wood": "#B98630",
+    "door": "#AA9401",
+    "chair": "#3E4A60",
+    "fridge": "#050306",
+    "microwave": "#353439",
+    "bin": "#10257C",
+    "bin_label": "#736552",
+    "hamper": "#E6CCAA",
+    "tackboard": "#98918A",
+    "curtain": "#ADC0D7",
+    "window_glass_night": "#2E292A",
+    "window_frame": "#71675B",
+    "bedding_bunk_upper": "#B6B8BB",
+    "bedding_bunk_lower": "#C6D1DA",
+    "bedding_loft": "#D6E1DC",
+    "bedding_loft_sheet": "#636A78",
+    "bedding_blanket_navy": "#0E1B2F"
+  },
+  "notes": "Textures are linear-light rectified video frames, white-balanced to neutral (room-light white point removed) and exposed so white paint ~ sRGB 230; lighting is baked in except where noted (tileables are flattened). size_m = [width, height] of the image in metres. Source: IMG_2639.mov (HLG/BT.2020, decoded and tone-mapped to sRGB). See tools/extract_textures.py."
+}
