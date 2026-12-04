@@ -1,0 +1,39 @@
+{
+  "source": "Quietbit Scan OBJ (meters, y-up)",
+  "yaw_deg": 25.75,
+  "interior_aligned": {
+    "a0": [
+      -1.28,
+      2.96
+    ],
+    "a1": [
+      -1.55,
+      2.6
+    ]
+  },
+  "center_aligned": [
+    0.84,
+    0.525
+  ],
+  "floor_y": 0.115,
+  "ceiling_z": 2.901,
+  "ceiling_split": {
+    "above_z": 2.47,
+    "soffit_z": 2.37,
+    "soffit_y": [
+      -1.36,
+      1.84
+    ]
+  },
+  "interior_mj": {
+    "x": [
+      -2.12,
+      2.12
+    ],
+    "y": [
+      -2.075,
+      2.075
+    ]
+  },
+  "mapping": "mj = (a0 - c0, -(a1 - c1), y - floor_y), a = R_y(yaw) applied to scan xz"
+}

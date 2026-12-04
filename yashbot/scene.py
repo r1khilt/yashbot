@@ -2,17 +2,19 @@
 import mujoco
 import numpy as np
 
-from . import rooms
+from . import rooms, skins
 from .robot import ensure_g1
 
 PELVIS_Z = 0.793  # menagerie 'stand' keyframe height
 BASE_MODES = ("holonomic", "free")
 
 
-def build_spec(robot: bool = True, base_mode: str = "holonomic", room: str = rooms.DEFAULT_ROOM) -> mujoco.MjSpec:
+def build_spec(robot: bool = True, base_mode: str = "holonomic", room: str = rooms.DEFAULT_ROOM,
+               skin: str | None = "yash") -> mujoco.MjSpec:
     """Room (+ G1 standing at the room's LAYOUT["robot_spawn"]).
 
     room: a name from yashbot.rooms.ROOMS
+    skin: a name from yashbot.skins.SKINS, or None for the stock G1 (visual only; physics identical)
     base_mode:
       holonomic  pelvis welded to mocap body `base_mocap`; move the robot by moving the mocap
                  (manipulation without needing a walking policy)
@@ -23,6 +25,8 @@ def build_spec(robot: bool = True, base_mode: str = "holonomic", room: str = roo
     spec = mujoco.MjSpec.from_file(str(ensure_g1())) if robot else mujoco.MjSpec()
     spec.modelname = "yashbot_" + rm.__name__.rpartition(".")[2]
     rm.build_room(spec)
+    if robot:
+        skins.apply(spec, skin)
 
     spec.visual.global_.offwidth = 1920
     spec.visual.global_.offheight = 1080
@@ -44,5 +48,6 @@ def build_spec(robot: bool = True, base_mode: str = "holonomic", room: str = roo
     return spec
 
 
-def build_model(robot: bool = True, base_mode: str = "holonomic", room: str = rooms.DEFAULT_ROOM) -> mujoco.MjModel:
-    return build_spec(robot, base_mode, room).compile()
+def build_model(robot: bool = True, base_mode: str = "holonomic", room: str = rooms.DEFAULT_ROOM,
+                skin: str | None = "yash") -> mujoco.MjModel:
+    return build_spec(robot, base_mode, room, skin).compile()

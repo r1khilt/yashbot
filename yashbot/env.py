@@ -56,7 +56,7 @@ class YashBotEnv(gym.Env):
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": int(1 / CTRL_DT)}
 
     def __init__(self, task="lights_off", base_mode="holonomic", render_mode=None, camera=None,
-                 width=640, height=480, max_episode_steps=None, room=rooms.DEFAULT_ROOM):
+                 width=640, height=480, max_episode_steps=None, room=rooms.DEFAULT_ROOM, skin="yash"):
         assert task in TASKS, f"unknown task {task!r}; choose from {list(TASKS)}"
         assert base_mode in ("holonomic", "free"), base_mode
         assert render_mode is None or render_mode in self.metadata["render_modes"], render_mode
@@ -69,7 +69,7 @@ class YashBotEnv(gym.Env):
         self.width, self.height = width, height
         self.max_episode_steps = max_episode_steps or self.task.max_episode_steps
 
-        spec = build_spec(robot=True, base_mode=base_mode, room=room)
+        spec = build_spec(robot=True, base_mode=base_mode, room=room, skin=skin)
         for side, sy in (("left", -1), ("right", 1)):
             spec.body(f"{side}_wrist_yaw_link").add_site(
                 name=f"{side}_palm", pos=[PALM_POS[0], sy * PALM_POS[1], PALM_POS[2]], size=[0.015, 0, 0])

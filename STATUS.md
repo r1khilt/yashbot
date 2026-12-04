@@ -4,7 +4,7 @@ This is a shared coordination file for everyone working on this repo, humans and
 sessions alike. **Read it before you start; update it when you claim, finish, or block on
 something.**
 
-_Last updated: 2026-12-04 by Rikhil's Claude session._
+_Last updated: 2026-12-04 by Rikhil's Claude session (scan room + Yash skin landed)._
 
 ## Ownership
 
@@ -14,15 +14,15 @@ _Last updated: 2026-12-04 by Rikhil's Claude session._
 | Room model | `yashbot/rooms/units_triple.py`, constants in `yashbot/spec.py` | Rikhil's Claude (room agent) | ✅ done: full room, movable chairs, light switch really darkens the room |
 | Env + tasks | `yashbot/env.py`, `yashbot/tasks.py`, `yashbot/__init__.py`, `tests/test_env.py`, `scripts/rollout.py` | Rikhil's Claude (env agent) | ✅ done: 5 tasks, holonomic and free base modes, crouch/lean |
 | Visuals | `yashbot/viz.py`, `scripts/view.py`, `scripts/render.py`, `tests/test_viz.py`, `media/` | Rikhil's Claude (visuals agent) | ✅ done |
-| **Real room from 3D scan** (new default room) | `yashbot/rooms/yash_room*.py`, `tools/import_scan.py`, `assets/yash_room/` | Rikhil's Claude (scan agent) | 🟡 in progress: scan visuals, collision proxies, real door/fridge/switch |
+| **Real room from 3D scan** (new default room) | `yashbot/rooms/yash_room*.py`, `tools/import_scan.py`, `assets/yash_room/` | Rikhil's Claude (scan agent) | ✅ done: default room; scan visuals, ~50 collision proxies, real door/fridge/switch/hamper/bin |
 | **Multi-room refactor** | `scene.py`, `env.py`, `tasks.py`, `__init__.py`, `viz.py`, `yashbot/rooms/__init__.py`, `rooms/units_triple.py` (moved from `room.py`), `scripts/`, `tests/` | Rikhil's Claude (refactor agent) | ✅ done: `room=` everywhere, per-room LAYOUT (MuJoCo coords), tests parametrized over rooms |
-| **Yash skin** (his face, hair, Brazil jersey on the G1; visual only, physics unchanged) | `yashbot/skins/`, `assets/yash/`, `tests/test_skin.py` | Rikhil's Claude (skin agent) | 🟡 in progress |
+| **Yash skin** (his face, hair, Brazil jersey on the G1; visual only, physics unchanged) | `yashbot/skins/`, `assets/yash/`, `tests/test_skin.py` | Rikhil's Claude (skin agent) | ✅ done: on by default (`skin=None` for stock G1) |
 | Policies / training | e.g. `train/`, `policies/` (create them) | **unclaimed** | not started. Rishabh, want it? |
 
-We got a real 3D scan of the room (iPhone, Quietbit) plus a walkthrough video. It's becoming the
-default sim room (`room="yash_room"`), and the hand-modeled Units triple stays available as
-`room="units_triple"`. **Until the two 🟡 rows land, avoid `yashbot/`, `scripts/` and `tests/`.**
-Training code in a new `train/` directory is safe to start; target the gym ids, which keep working.
+Everything is on `main`, and the full suite passes (72 tests across both rooms). The default
+room is our scanned room (`room="yash_room"`), with the Yash skin on. Nobody is actively editing
+anything. **Policies/training is the open row**: start in a new `train/` directory and use the
+gym ids.
 
 ## Rules
 1. **Claim before you edit.** Put your name on a row (or add a row), commit, and push
@@ -48,6 +48,10 @@ Training code in a new `train/` directory is safe to start; target the gym ids, 
 - [ ] Yash's real chore list (the current 5 tasks are guesses).
 
 ## Known issues
+- The scan has ragged or missing patches (glass, dark objects). There are backing walls behind
+  it, and collisions use the fitted proxy boxes, so this is visual only.
+- The light switch location in `yash_room` is a guess: room-side end of the left closet run,
+  latch side of the door. Move it if the real one is somewhere else.
 - Holonomic crouch: the arm has to be raised before a deep crouch, or it gets pinned behind the
   knee. The base clamp only checks the pelvis, so a leaning torso can still bump furniture.
 - The fridge door hinges on its entry side (the spec's side was blocked by the loft post).
