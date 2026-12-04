@@ -14,10 +14,14 @@ _Last updated: 2026-12-04 by Rikhil's Claude session._
 | Room model | `yashbot/room.py`, constants in `yashbot/spec.py` | Rikhil's Claude (room agent) | ✅ done: full room, movable chairs, light switch really darkens the room |
 | Env + tasks | `yashbot/env.py`, `yashbot/tasks.py`, `yashbot/__init__.py`, `tests/test_env.py`, `scripts/rollout.py` | Rikhil's Claude (env agent) | ✅ done: 5 tasks, holonomic and free base modes, crouch/lean |
 | Visuals | `yashbot/viz.py`, `scripts/view.py`, `scripts/render.py`, `tests/test_viz.py`, `media/` | Rikhil's Claude (visuals agent) | ✅ done |
+| **Real room from 3D scan** (new default room) | `yashbot/rooms/yash_room*.py`, `tools/import_scan.py`, `assets/yash_room/` | Rikhil's Claude (scan agent) | 🟡 in progress: scan visuals, collision proxies, real door/fridge/switch |
+| **Multi-room refactor** | `scene.py`, `env.py`, `tasks.py`, `__init__.py`, `viz.py`, `yashbot/rooms/__init__.py`, `rooms/units_triple.py` (moved from `room.py`), `scripts/`, `tests/` | Rikhil's Claude (refactor agent) | 🟡 in progress: `room=` arg everywhere, per-room LAYOUT |
 | Policies / training | e.g. `train/`, `policies/` (create them) | **unclaimed** | not started. Rishabh, want it? |
 
-Everything above is on `main`, and the tests pass (32). Nobody is actively editing the ✅ rows,
-but claim one before you change it.
+We got a real 3D scan of the room (iPhone, Quietbit) plus a walkthrough video. It's becoming the
+default sim room (`room="yash_room"`), and the hand-modeled Units triple stays available as
+`room="units_triple"`. **Until the two 🟡 rows land, avoid `yashbot/`, `scripts/` and `tests/`.**
+Training code in a new `train/` directory is safe to start; target the gym ids, which keep working.
 
 ## Rules
 1. **Claim before you edit.** Put your name on a row (or add a row), commit, and push
@@ -33,10 +37,8 @@ but claim one before you change it.
 5. When you finish or get blocked, update your row and the sections below.
 
 ## Open questions (need humans)
-- [ ] **Which room are we actually in?** The sim is the *Units 1–3 triple* (4.19 × 4.01 m).
-      If that's wrong, send the building and room type.
-- [ ] A room scan (iPhone Pro: Polycam or 3D Scanner App, export OBJ) or a slow 360° phone
-      video plus three tape measurements (length, width, ceiling height). Drop it in `refs/room/`.
+- [x] Room scan + walkthrough video: received. The scan measures about 4.24 × 4.15 m, with a
+      ceiling around 2.85 m.
 - [ ] Photos of our actual stuff (posters, rug, lights, desk stuff) → `refs/room/`.
 - [ ] Which bed, desk and closet are Yash's.
 - [ ] Yash's real chore list (the current 5 tasks are guesses), plus his face photo, hoodie
