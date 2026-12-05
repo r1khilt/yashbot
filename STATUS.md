@@ -19,6 +19,8 @@ _Last updated: 2026-12-04 by Rikhil's Claude session (scan room + Yash skin land
 | **Yash skin** (his face, hair, Brazil jersey on the G1; visual only, physics unchanged) | `yashbot/skins/`, `assets/yash/`, `tests/test_skin.py` | Rikhil's Claude (skin agent) | ✅ done: on by default (`skin=None` for stock G1) |
 | **Clean rebuild of our room** (scan looked rough → parametric geometry at scan measurements + photo textures from the video; scan kept as `yash_room_scan`) | `yashbot/rooms/yash_room*.py`, `rooms/__init__.py`, `media/` | Rikhil's Claude (rebuild agent) | ✅ done: new default `yash_room`; scan kept as `yash_room_scan`; shared numbers in `yash_room_common.py` |
 | **Photo textures from the walkthrough video** | `assets/yash_room_photos/`, `tools/extract_textures.py` | Rikhil's Claude (texture agent) | ✅ done: 19 textures + 22 sampled colors; frames with people are excluded |
+| **Bedtime demo** (scripted climb into Yash's loft + sleep; records the reference motion) | `scripts/bedtime.py`, `assets/motions/`, `media/bedtime.*`, minimal loft-rail edit in `rooms/yash_room.py` | Rikhil's Claude (bedtime agent) | 🟡 in progress |
+| **`sleep` task** (`YashBot-Sleep-v0`, free base, staged reward, RSI + imitation from the reference motion) | `tasks.py`, `env.py`, `__init__.py`, `tests/test_sleep.py`, `scripts/rollout.py`, `yash_bed` sites in `rooms/*.py` | Rikhil's Claude (sleep-task agent) | 🟡 in progress |
 | Policies / training | e.g. `train/`, `policies/` (create them) | **unclaimed** | not started. Rishabh, want it? |
 
 Everything is on `main`, and the full suite passes (105 tests across 3 rooms). The default room
@@ -48,6 +50,7 @@ gym ids.
 - [ ] Photos of our actual stuff (posters, rug, lights, desk stuff) → `refs/room/`.
 - [ ] Which bed, desk and closet are Yash's.
 - [x] Yash photo for the robot skin: received (Brazil jersey selfie).
+- [x] Yash's bed: the loft over the desk (the -x wall in `yash_room`).
 - [ ] Yash's real chore list (the current 5 tasks are guesses).
 
 ## Known issues
