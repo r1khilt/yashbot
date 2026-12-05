@@ -6,7 +6,9 @@ components; the env sums them and reports each as info["reward_<name>"]. Episode
 success (manipulation-benchmark style); the success bonus is paid every step the chore stays done.
 
 Tasks know nothing about a room's geometry beyond its CONTRACT names (joints, sites, bodies) and
-env.room.LAYOUT (spawn rects, floor_clear, container radii), all in MuJoCo world coordinates.
+env.room.LAYOUT (spawn rects, floor_clear, container radii, fridge poses), all in MuJoCo world
+coordinates. A task that needs optional LAYOUT keys lists them in layout_keys; rooms without them
+can't run it (the env raises).
 """
 from math import radians
 
@@ -14,6 +16,7 @@ import mujoco
 import numpy as np
 
 REACH_W, PROGRESS_W, SUCCESS_W = 1.0, 2.0, 5.0
+ALIGN_W, TIP_W = 1.0, 5.0
 
 
 def uniform_xy(rng, rect, margin=0.0):
@@ -26,10 +29,25 @@ def reach_reward(dist):
     return REACH_W * (1 - np.tanh(5 * dist))
 
 
+def wrap(a):
+    """Angle(s) wrapped to [-pi, pi)."""
+    return (np.asarray(a) + np.pi) % (2 * np.pi) - np.pi
+
+
 class Task:
     max_episode_steps = 500
     extra_obs_dim = 0
     props = ()              # bodies the task moves; reset rejects spawns where they touch anything but the floor
+    layout_keys = ()        # optional LAYOUT keys the task needs
+    grip_assist = False     # the env's grip_assist default for this task
+    grip_body, grip_sites = None, ()   # what the grip assist latches onto, and where (site names)
+
+    def after_step(self, env):
+        """Called once per env.step, after the physics and before reward / success."""
+
+    def failed(self, env) -> bool:
+        """End the episode (terminated=True), e.g. the chore went irrecoverably wrong."""
+        return False
 
     def reset(self, env, rng):
         """Set the robot pose and object states in env.data (already reset to the stand keyframe)."""
@@ -188,10 +206,142 @@ class Trash(_PutIn):
     max_episode_steps = 750
 
 
+class _SlideFridge(Task):
+    """Slide the fridge (free body `fridge`, ~31 kg with the microwave) from the LAYOUT pose `start`
+    (plus uniform noise) to the LAYOUT pose `goal`. Poses are (x, y, yaw): the body origin and the
+    heading of its front face. Success: within tol_xy and tol_yaw for HOLD_S. The episode terminates
+    if the fridge's up axis tilts past TIP_LIMIT.
+
+    Observation (23): fridge pose relative to the goal (dx, dy in the goal frame, sin/cos dyaw), fridge
+    position (3) and heading sin/cos (2) in the base frame, front-face center (site fridge_front)
+    minus each palm (6), nearest grip site minus each palm (6), grip-assist latched flags (2); vectors
+    in the base frame."""
+    props = ("fridge", "fridge_door")
+    grip_body = "fridge"
+    grip_sites = tuple(f"fridge_grip_{k}" for k in ("fl", "fr", "lf", "lb", "rf", "rb"))
+    start = goal = None       # LAYOUT keys of the start and goal poses
+    xy_noise = yaw_noise = 0.0
+    tol_xy = tol_yaw = None
+    reach_site = "fridge_front"   # the reach term pulls the palms here (None: to the nearest grip site)
+    spawn = None              # key of the robot's spawn rect in LAYOUT["spawn"]
+    HOLD_S = 0.5
+    TIP_LIMIT = radians(15)
+    extra_obs_dim = 23
+
+    @property
+    def layout_keys(self):
+        return ("fridge_home", self.start, self.goal)
+
+    def reset(self, env, rng):
+        m, d = env.model, env.data
+        lay = env.room.LAYOUT
+        self._fridge = m.body("fridge").id
+        self._adr = m.jnt_qposadr[m.body_jntadr[self._fridge]]
+        q0 = m.qpos0[self._adr + 3:self._adr + 7]          # orientation at home
+        self._R0 = np.zeros(9)
+        mujoco.mju_quat2Mat(self._R0, q0)
+        self._R0 = self._R0.reshape(3, 3)
+        self._home_yaw = lay["fridge_home"][2]
+        self._goal = np.array(lay[self.goal], float)
+        x, y, yaw = lay[self.start]
+        xy = np.array([x, y]) + rng.uniform(-self.xy_noise, self.xy_noise, 2)
+        yaw += rng.uniform(-self.yaw_noise, self.yaw_noise)
+        dq = [np.cos((yaw - self._home_yaw) / 2), 0, 0, np.sin((yaw - self._home_yaw) / 2)]
+        d.qpos[self._adr:self._adr + 2] = xy                # keep the resting height
+        mujoco.mju_mulQuat(d.qpos[self._adr + 3:self._adr + 7], dq, q0)
+        mujoco.mj_kinematics(m, d)
+        self._dist0 = max(np.linalg.norm(xy - self._goal[:2]), 1e-6)
+        self._held = 0
+        self._hold_steps = round(self.HOLD_S / (m.opt.timestep * env.frame_skip))
+        self.spawn_robot(env, rng, lay["spawn"][self.spawn], face=d.site("fridge_front").xpos, yaw_noise=0.2)
+
+    def pose(self, env):
+        """The fridge's (x, y, yaw) now (yaw = heading of its front face)."""
+        R = env.data.xmat[self._fridge].reshape(3, 3) @ self._R0.T
+        return (*env.data.xpos[self._fridge, :2], float(wrap(self._home_yaw + np.arctan2(R[1, 0], R[0, 0]))))
+
+    def tilt(self, env):
+        """Angle (rad) between the fridge's up axis and the world's."""
+        return float(np.arccos(np.clip(env.data.xmat[self._fridge, 8], -1.0, 1.0)))
+
+    def _errors(self, env):
+        x, y, yaw = self.pose(env)
+        return np.linalg.norm([x - self._goal[0], y - self._goal[1]]), float(wrap(yaw - self._goal[2]))
+
+    def after_step(self, env):
+        dist, dyaw = self._errors(env)
+        self._held = self._held + 1 if dist < self.tol_xy and abs(dyaw) < self.tol_yaw else 0
+
+    def _grip_vectors(self, env):
+        """(2, 3) world vectors from each palm to its nearest grip site."""
+        sites = np.array([env.data.site(n).xpos for n in self.grip_sites])
+        v = sites[None] - env.palm_pos()[:, None]                    # (palm, site, 3)
+        return v[np.arange(2), np.linalg.norm(v, axis=2).argmin(1)]
+
+    def observe(self, env):
+        d = env.data
+        x, y, yaw = self.pose(env)
+        gx, gy, gyaw = self._goal
+        c, s = np.cos(gyaw), np.sin(gyaw)
+        dx, dy = x - gx, y - gy
+        base_yaw = np.arctan2(env.base_rot[1, 0], env.base_rot[0, 0])
+        rel_yaw = yaw - base_yaw
+        return np.concatenate([
+            [c * dx + s * dy, -s * dx + c * dy, np.sin(yaw - gyaw), np.cos(yaw - gyaw)],
+            env.to_base(d.xpos[self._fridge] - d.xpos[env._pelvis]), [np.sin(rel_yaw), np.cos(rel_yaw)],
+            env.rel_to_palms(d.site("fridge_front").xpos),
+            env.to_base(self._grip_vectors(env)).ravel(),
+            env.grips.astype(float),
+        ])
+
+    def reward(self, env):
+        dist, dyaw = self._errors(env)
+        if self.reach_site:
+            reach = np.linalg.norm(env.palm_pos() - env.data.site(self.reach_site).xpos, axis=1).min()
+        else:
+            reach = np.linalg.norm(self._grip_vectors(env), axis=1).mean()
+        return dict(reach=reach_reward(reach),
+                    progress=PROGRESS_W * np.clip(1 - dist / self._dist0, 0, 1),
+                    align=ALIGN_W * (1 - abs(dyaw) / np.pi),
+                    tip=-TIP_W * self.tilt(env),
+                    success=SUCCESS_W * self.success(env))
+
+    def success(self, env):
+        return self._held >= self._hold_steps
+
+    def failed(self, env):
+        return self.tilt(env) > self.TIP_LIMIT
+
+
+class MoveFridge(_SlideFridge):
+    """Yash's daily ritual: the fridge starts home in its closet nook (door closed, a few mm of noise); slide
+    it to LAYOUT["fridge_yash_spot"] at the foot of his loft (within 8 cm / 10 deg). It's boxed in on three
+    sides, so it has to be pulled out first: grip assist is on by default. The robot spawns in front of it."""
+    start, goal = "fridge_home", "fridge_yash_spot"
+    xy_noise, yaw_noise = 0.003, radians(0.5)
+    tol_xy, tol_yaw = 0.08, radians(10)
+    grip_assist = True
+    reach_site = None
+    spawn = "move_fridge"
+    max_episode_steps = 3000
+
+
+class ReturnFridge(_SlideFridge):
+    """The reverse: the fridge starts at the foot of the loft (fridge_yash_spot, +-10 cm, +-10 deg); put it
+    back home in its nook (within 4 cm / 5 deg). The robot spawns facing its front."""
+    start, goal = "fridge_yash_spot", "fridge_home"
+    xy_noise, yaw_noise = 0.10, radians(10)
+    tol_xy, tol_yaw = 0.04, radians(5)
+    spawn = "return_fridge"
+    max_episode_steps = 3000
+
+
 TASKS = {
     "lights_off": LightsOff,
     "close_door": CloseDoor,
     "close_fridge": CloseFridge,
     "laundry": Laundry,
     "trash": Trash,
+    "move_fridge": MoveFridge,
+    "return_fridge": ReturnFridge,
 }

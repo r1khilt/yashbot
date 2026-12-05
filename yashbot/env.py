@@ -11,8 +11,15 @@ Control runs at 50 Hz. Every action entry is in [-1, 1].
              the pelvis.
   free       action = 43 joint targets: LEGS(12) followed by the same 31 as above. Episode terminates
              if the pelvis drops below FALL_HEIGHT.
+Either mode also terminates when the task says it failed (task.failed: e.g. the fridge tipped over).
 
 Joint targets: a=0 is the stand pose, a=+1/-1 the upper/lower joint limit (piecewise linear).
+
+grip_assist (default: the task's, on only for move_fridge): a stand-in for a real grasp on heavy
+furniture. A hand latches onto the task's grip body (a weld equality, welded where it is) while its
+palm is within GRIP_RADIUS of one of the task's grip sites and the hand is closed (mean commanded
+flexion of its thumb/index/middle joints >= GRIP_CLOSED of the way to their limits); it lets go when
+the hand opens. This is NOT physical: the weld holds any load the arm can carry.
 
 room: a name from yashbot.rooms.ROOMS (default DEFAULT_ROOM). The env reads the room's geometry only
 through its CONTRACT names and its LAYOUT (see yashbot/rooms/__init__.py).
@@ -50,18 +57,29 @@ DROP_MAX = (0.17, 0.10)  # m, m/rad: max drop = DROP_MAX[0] + DROP_MAX[1] * pitc
 FALL_HEIGHT = 0.35     # m, free mode terminates when the pelvis drops below this
 PALM_POS = (0.10, 0.03, 0.0)  # grasp center in {side}_wrist_yaw_link; y is -/+ for left/right
 GRID_RES = 0.02        # m, open-floor occupancy grid for the holonomic clamp
+GRIP_RADIUS = 0.03     # m, grip assist: palm-to-grip-site distance that latches a closed hand
+GRIP_CLOSED = 0.5      # grip assist: commanded flexion fraction that counts as a closed hand
+GRIP_FLEX = ("thumb_2", "middle_0", "middle_1", "index_0", "index_1")  # Dex3 joints that close the hand
 
 
 class YashBotEnv(gym.Env):
     metadata = {"render_modes": ["human", "rgb_array"], "render_fps": int(1 / CTRL_DT)}
 
     def __init__(self, task="lights_off", base_mode="holonomic", render_mode=None, camera=None,
-                 width=640, height=480, max_episode_steps=None, room=rooms.DEFAULT_ROOM, skin="yash"):
+                 width=640, height=480, max_episode_steps=None, room=rooms.DEFAULT_ROOM, skin="yash",
+                 grip_assist=None):
         assert task in TASKS, f"unknown task {task!r}; choose from {list(TASKS)}"
         assert base_mode in ("holonomic", "free"), base_mode
         assert render_mode is None or render_mode in self.metadata["render_modes"], render_mode
         self.task = TASKS[task]()
         self.room = rooms.get(room)
+        missing = [k for k in self.task.layout_keys if k not in self.room.LAYOUT]
+        if missing:
+            raise ValueError(f"room {room!r} can't run task {task!r}: its LAYOUT has no {missing} "
+                             f"(see the LAYOUT in {self.room.__name__})")
+        self.grip_assist = self.task.grip_assist if grip_assist is None else bool(grip_assist)
+        if self.grip_assist and not self.task.grip_body:
+            raise ValueError(f"task {task!r} has nothing to grip (grip_assist needs task.grip_body)")
         self.base_mode = base_mode
         self.holonomic = base_mode == "holonomic"
         self.render_mode = render_mode
@@ -73,6 +91,9 @@ class YashBotEnv(gym.Env):
         for side, sy in (("left", -1), ("right", 1)):
             spec.body(f"{side}_wrist_yaw_link").add_site(
                 name=f"{side}_palm", pos=[PALM_POS[0], sy * PALM_POS[1], PALM_POS[2]], size=[0.015, 0, 0])
+            if self.grip_assist:  # off until the hand latches on (relpose is set then)
+                spec.add_equality(name=f"grip_{side}", type=mujoco.mjtEq.mjEQ_WELD, objtype=mujoco.mjtObj.mjOBJ_BODY,
+                                  name1=f"{side}_wrist_yaw_link", name2=self.task.grip_body, active=False)
         m = self.model = spec.compile()
         d = self.data = mujoco.MjData(m)
         self.frame_skip = round(CTRL_DT / m.opt.timestep)
@@ -95,6 +116,14 @@ class YashBotEnv(gym.Env):
         self._robot_geom = m.body_rootid[m.geom_bodyid] == self._pelvis
         self._floor_geom = m.geom_type == mujoco.mjtGeom.mjGEOM_PLANE
         self._check_geom = self._robot_geom | np.isin(m.geom_bodyid, [m.body(b).id for b in self.task.props])
+        if self.grip_assist:
+            self._grip_eq = np.array([m.equality(f"grip_{side}").id for side in ("left", "right")])
+            self._grip_sites = np.array([m.site(n).id for n in self.task.grip_sites])
+            self._flex = []  # per hand: (actuator ids, the flexion limit of each joint)
+            for side in ("left", "right"):
+                ids = np.array([m.actuator(f"{side}_hand_{j}_joint").id for j in GRIP_FLEX])
+                lo, hi = m.actuator_ctrlrange[ids].T
+                self._flex.append((ids, np.where(np.abs(lo) > np.abs(hi), lo, hi)))
         mujoco.mj_resetDataKeyframe(m, d, self._key)
         mujoco.mj_forward(m, d)
         self._free_grid = self._open_floor_grid()
@@ -139,13 +168,16 @@ class YashBotEnv(gym.Env):
             d.ctrl[self._ik_act] = np.tile(self.leg_ik(self._drop, self._pitch), 2)
             a = a[5:]
         d.ctrl[self._act] = self._stand + np.where(a >= 0, a * self._up, a * self._down)
+        if self.grip_assist:
+            self._update_grips()
         mujoco.mj_step(m, d, nstep=self.frame_skip)
         self.room.sync_lights(m, d)
         self._steps += 1
 
+        self.task.after_step(self)
         parts = self.task.reward(self)
         success = bool(self.task.success(self))
-        terminated = (not self.holonomic) and d.xpos[self._pelvis, 2] < FALL_HEIGHT
+        terminated = ((not self.holonomic) and d.xpos[self._pelvis, 2] < FALL_HEIGHT) or self.task.failed(self)
         truncated = self._steps >= self.max_episode_steps
         info = {"is_success": success, **{f"reward_{k}": float(v) for k, v in parts.items()}}
         if self.render_mode == "human":
@@ -239,6 +271,18 @@ class YashBotEnv(gym.Env):
         nx, ny = self._free_grid.shape
         return bool(0 <= i < nx and 0 <= j < ny and self._free_grid[i, j])
 
+    @property
+    def grips(self):
+        """(2,) bool: is the left / right hand latched onto the grip body (grip assist; always False without)."""
+        if not self.grip_assist:
+            return np.zeros(2, bool)
+        return self.data.eq_active[self._grip_eq].astype(bool)
+
+    def hand_closure(self, side):
+        """Commanded flexion of hand 0 (left) / 1 (right): 0 = open, 1 = closed (grip assist only)."""
+        ids, limit = self._flex[side]
+        return float(np.mean(self.data.ctrl[ids] / limit))
+
     def bad_contacts(self):
         """Number of contacts between the robot or the task's props and anything except the floor
         (robot self-contacts excluded)."""
@@ -250,6 +294,28 @@ class YashBotEnv(gym.Env):
         return int(np.sum(involved & ~floor & ~self_contact))
 
     # ---------------------------------------------------------------- internals
+    def _update_grips(self):
+        """Grip assist: latch a closed hand whose palm is at a grip site (welded where it is); release
+        an open one."""
+        m, d = self.model, self.data
+        for side, eq in enumerate(self._grip_eq):
+            closed = self.hand_closure(side) >= GRIP_CLOSED
+            if d.eq_active[eq] and not closed:
+                d.eq_active[eq] = 0
+            elif not d.eq_active[eq] and closed:
+                gap = np.linalg.norm(d.site_xpos[self._grip_sites] - d.site_xpos[self._palms[side]], axis=1)
+                if gap.min() < GRIP_RADIUS:
+                    hand, obj = m.eq_obj1id[eq], m.eq_obj2id[eq]
+                    palm = d.site_xpos[self._palms[side]]
+                    q = np.zeros(4)
+                    mujoco.mju_negQuat(q, d.xquat[hand])
+                    # weld at the palm: the anchor in the object's frame [0:3] and in the hand's [3:6],
+                    # and the object's orientation relative to the hand [6:10]
+                    m.eq_data[eq, :3] = (palm - d.xpos[obj]) @ d.xmat[obj].reshape(3, 3)
+                    m.eq_data[eq, 3:6] = (palm - d.xpos[hand]) @ d.xmat[hand].reshape(3, 3)
+                    mujoco.mju_mulQuat(m.eq_data[eq, 6:10], q, d.xquat[obj])
+                    d.eq_active[eq] = 1
+
     def _move_base(self, cmd):
         d = self.data
         dp, dk = MAX_PITCH_RATE * CTRL_DT, MAX_KNEE_RATE * CTRL_DT

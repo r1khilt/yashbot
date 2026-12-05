@@ -12,11 +12,20 @@ CONTRACT -- build_room(spec) adds these to spec.worldbody:
     laundry_{0,1,2}_free, trash_bag_free   freejoints (bodies laundry_{0,1,2}, trash_bag)
     chair_{a,b,3}_free  freejoints (bodies chair_a, chair_b, chair_3): ~8.8 kg task chairs on
                         low-friction casters, so the robot can push them out of its way
+    fridge_free        freejoint of body `fridge`: the mini fridge + microwave (a geom of it) as one
+                       31 kg body (mass center ~0.55 m up) on furniture sliders (floor friction 0.25),
+                       resting 5 mm off its wall; its door (body fridge_door) hangs on fridge_door_hinge
   sites (all in site group 4, so default viewers don't draw them)
     door_handle, fridge_handle, light_switch_paddle,
     hamper_opening, trash_bin_opening (center of the open top), robot_spawn (floor)
+    fridge_home        (world, floor) the fridge's home pose, LAYOUT["fridge_home"]; +x = its front's heading
+    fridge_front       (on the fridge) center of its front (door) face
+    fridge_grip_{fl,fr,lf,lb,rf,rb}  (on the fridge) handholds near the top of the cabinet, 2.5 cm off
+                       its faces: front face 6 cm in from each side (fl, fr), each side near its front
+                       and back (lf, lb, rf, rb); l / r as seen facing the front. The env's grip assist
+                       latches a closed hand onto the fridge at these.
   bodies
-    hamper, trash_bin (static, open-top containers)
+    hamper, trash_bin (static, open-top containers); fridge (free, see fridge_free)
   lights / geoms / materials
     light ceiling_light, geom lightbox_lens, material lightbox_lens
   cameras
@@ -27,8 +36,9 @@ CONTRACT -- build_room(spec) adds these to spec.worldbody:
 sync_lights(model, data): ceiling light (+ its floor-bounce fill, light ceiling_bounce) and the
 lens glow follow the switch state. With the switch OFF the room is daylight-only: bright by the
 window, dim toward the closets.
-LAYOUT: spawn regions, container radii, task cameras and render shots in MuJoCo world coordinates
-(the room interface, see yashbot/rooms/__init__.py).
+LAYOUT: spawn regions, container radii, fridge_home, task cameras and render shots in MuJoCo world
+coordinates (the room interface, see yashbot/rooms/__init__.py). No fridge_yash_spot: the MicroChill
+already stands at the loft's foot post, so move_fridge / return_fridge don't run in this room.
 
 Geom conventions:
   group 0  collision primitives (boxes / cylinders / one plane), also drawn
@@ -38,7 +48,7 @@ Geom conventions:
   group 3  invisible collision stand-ins for shapes drawn with visual detail (chair base/back,
            window glazing); the G1's collision meshes also live in group 3
 Static furniture lives in jointless child bodies of the world (no cost: static-static pairs are
-never collision-checked). Only the door, fridge door, switch rocker, chairs and props move.
+never collision-checked). Only the door, fridge, fridge door, switch rocker, chairs and props move.
 """
 from math import cos, pi, radians, sin
 
@@ -54,6 +64,7 @@ BOX, PLANE, CYL = mujoco.mjtGeom.mjGEOM_BOX, mujoco.mjtGeom.mjGEOM_PLANE, mujoco
 SPHERE, ELLIPSOID = mujoco.mjtGeom.mjGEOM_SPHERE, mujoco.mjtGeom.mjGEOM_ELLIPSOID
 HINGE = mujoco.mjtJoint.mjJNT_HINGE
 L, W, H, T = ROOM["L"], ROOM["W"], ROOM["H"], ROOM["wallT"]
+FRIDGE_FRICTION = 0.25    # the fridge's furniture sliders on the carpet
 
 
 def _xy(x, z):
@@ -77,6 +88,11 @@ LAYOUT = dict(
         close_door=_rect(1.15, 1.60, 1.10, 1.60),    # past the open door's free edge, on its handle (push) side
         close_fridge=_rect(0.95, 1.35, 1.15, 1.55),  # entry side of the open fridge door, facing its handle
     ),
+    # the fridge's home pose (x, y, yaw): body origin on the floor at its footprint center, yaw = heading
+    # of its front face (-y, into the room). No fridge_yash_spot: the MicroChill already stands at the
+    # loft's foot post, so move_fridge / return_fridge don't run in this room.
+    fridge_home=(*_xy(ROOM_LAYOUT["fridge"]["x"] + FRIDGE["w"] / 2,
+                      ROOM_LAYOUT["fridge"]["z"] - 0.025 + FRIDGE["d"] / 2), -pi / 2),
     hamper_r=ROOM_LAYOUT["hamper"]["r"],
     trash_bin_r=ROOM_LAYOUT["trash_bin"]["r"],
     task_camera=dict(lights_off="cam_window", close_door="cam_window", close_fridge="cam_window",
@@ -743,16 +759,24 @@ def _chair(w, M, name, x, z, facing):
 
 # ---------------------------------------------------------------------------- MicroChill
 def _fridge(w, M):
-    fx, fz = ROOM_LAYOUT["fridge"]["x"], ROOM_LAYOUT["fridge"]["z"]
+    """The MicroChill + microwave: one free body `fridge` (freejoint `fridge_free`; the microwave is a geom
+    of it) on furniture sliders, and its hinged door. Pushed back to 5 mm off the loft wall, so the wall
+    backs it when the door is pushed shut."""
+    fx, fz = ROOM_LAYOUT["fridge"]["x"], ROOM_LAYOUT["fridge"]["z"] - 0.025
     fw, fd, fh = FRIDGE["w"], FRIDGE["d"], FRIDGE["h"]
     x0, x1 = fx, fx + fw
-    zback, zbody, zface = fz + 0.01, fz + fd - 0.03, fz + fd     # 0.03 .. 0.49 | door to 0.52
+    zback, zbody, zface = fz + 0.01, fz + fd - 0.03, fz + fd     # 0.005 .. 0.465 | door to 0.495
     b = w.child("fridge", (x0 + fw / 2, 0, fz + fd / 2))
-    b.box(x0, x1, 0, fh, zback, zbody, M["fridge"])
+    b.b.add_freejoint(name="fridge_free")
+    # ~20 kg fridge (cabinet + compressor ballast low at the back) + 11 kg microwave; the cabinet carries
+    # the floor contact, priority 1 so its slider friction (0.25) beats the carpet's
+    b.box(x0, x1, 0, fh, zback, zbody, M["fridge"], mass=13.5, friction=[FRIDGE_FRICTION, 0.005, 0.0001],
+          priority=1)
+    b.box(x0 + 0.08, x1 - 0.08, 0.01, 0.17, zback + 0.02, zback + 0.17, M["fridge"], "vis", mass=6.0)
     # freezer door (fixed) on top, louvered vent at the base
     dy0, dy1 = 0.08, fh - 0.006
     split = dy0 + (dy1 - dy0) * 0.70 - 0.002
-    b.box(x0 + 0.003, x1 - 0.003, split + 0.004, dy1, zbody, zface, M["fridge"])
+    b.box(x0 + 0.003, x1 - 0.003, split + 0.004, dy1, zbody, zface, M["fridge"], mass=0.5)
     b.box(x1 - 0.045, x1 - 0.027, split + 0.04, dy1 - 0.035, zface + 0.012, zface + 0.026, M["blackGloss"], "vis")
     b.box(x0 + 0.02, x1 - 0.02, 0.013, 0.073, zbody, zbody + 0.002, M["slot"], "vis")
     for i in range(4):
@@ -763,7 +787,7 @@ def _fridge(w, M):
     my0 = fh + 0.004
     my1 = my0 + MICROWAVE["h"]
     myc = (my0 + my1) / 2
-    b.box(x0, x1, my0, my1, mw_front - MICROWAVE["d"], mw_front, M["fridge"], name="microwave")
+    b.box(x0, x1, my0, my1, mw_front - MICROWAVE["d"], mw_front, M["fridge"], name="microwave", mass=11.0)
     pcx = x0 + 0.167
     b.box(pcx - 0.155, pcx + 0.155, myc - 0.1225, myc + 0.1225, mw_front, mw_front + 0.008, M["fridge"], "vis")
     b.box(pcx - 0.138, pcx + 0.138, myc - 0.053, myc + 0.109, mw_front + 0.008, mw_front + 0.011,
@@ -786,6 +810,18 @@ def _fridge(w, M):
         door.box(x1 - 0.043, x1 - 0.029, y - 0.01, y + 0.01, zface, zface + 0.028, M["blackGloss"], mass=0.02)
     door.site("fridge_handle", x1 - 0.036, (hy0 + hy1) / 2, zface + 0.036, 0.015)
     door.box(x0 + 0.10, x0 + 0.16, split - 0.05, split - 0.035, zface, zface + 0.002, M["chrome"], "vis")
+
+    # task sites: the front face's center, handholds near the top of the cabinet, 2.5 cm off the face where
+    # a resting hand's center is (front face 6 cm in from each side: fl, fr; each side near its front and
+    # back edges: lf, lb, rf, rb; l / r as seen facing the front, here l is -x), and the home pose on the floor
+    b.site("fridge_front", x0 + fw / 2, fh / 2, zface)
+    g = 0.025
+    for name, x, z in (("fl", x0 + 0.06, zface + g), ("fr", x1 - 0.06, zface + g), ("lf", x0 - g, zbody - 0.085),
+                       ("lb", x0 - g, zback + 0.06), ("rf", x1 + g, zbody - 0.085), ("rb", x1 + g, zback + 0.06)):
+        b.site(f"fridge_grip_{name}", x, fh - 0.03, z)
+    hx, hy, hyaw = LAYOUT["fridge_home"]
+    w.b.add_site(name="fridge_home", pos=[hx, hy, 0.0], quat=[cos(hyaw / 2), 0, 0, sin(hyaw / 2)],
+                 size=[0.03, 0, 0], group=4)
 
 
 # ---------------------------------------------------------------------------- wall fixtures

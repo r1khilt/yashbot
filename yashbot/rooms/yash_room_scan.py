@@ -19,7 +19,7 @@ What is scan and what is parametric:
   backing    plain wall / carpet / ceiling boxes just behind the scan surfaces, so holes in the scan
              show a surface instead of the void
   proxies    invisible boxes and cylinders (group 3) fitted to everything the robot can touch
-  parametric drawn and colliding: door leaf, mini fridge + microwave + fridge door, light switch,
+  parametric drawn and colliding: door leaf, mini fridge + microwave (a free body) + fridge door, light switch,
              ceiling light, hamper (the lattice basket), trash bin (the blue bin), laundry, trash
              bag. The scanned door, fridge, basket and bin are cut out of the scan at build time.
 
@@ -32,15 +32,18 @@ CONTRACT -- build_room(spec) adds these to spec.worldbody (names and semantics a
                        handle) faces the room
     light_switch       rocker hinge, range [-0.3, 0.3]; qpos > 0 = ON, < 0 = OFF; holds (frictionloss)
     laundry_{0,1,2}_free, trash_bag_free   freejoints (bodies laundry_{0,1,2}, trash_bag)
+    fridge_free        freejoint of body `fridge` (the fridge + microwave, 31 kg, on sliders)
   sites (all in site group 4, so default viewers don't draw them)
     door_handle, fridge_handle, light_switch_paddle,
-    hamper_opening, trash_bin_opening (center of the open top), robot_spawn (floor)
+    hamper_opening, trash_bin_opening (center of the open top), robot_spawn (floor),
+    fridge_home, fridge_yash_spot (floor), fridge_front, fridge_grip_{fl,fr,lf,lb,rf,rb} (on the fridge)
   bodies
-    hamper, trash_bin (static, open-top containers)
+    hamper, trash_bin (static, open-top containers); fridge (free)
   lights / geoms / materials
     light ceiling_light, geom lightbox_lens, material lightbox_lens
   cameras
-    cam_door, cam_window, cam_corner, cam_plan (orthographic, straight down: hide geom group 1)
+    cam_door, cam_window, cam_corner, cam_fridge (down the corridor: the fridge's nook and the
+    loft's foot), cam_plan (orthographic, straight down: hide geom group 1)
 sync_lights(model, data): with the switch OFF the ceiling light, its lens glow and most of the
 scan's self-illumination go out (night outside: only a dim glow from the window remains).
 

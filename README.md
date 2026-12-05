@@ -36,6 +36,7 @@ bit-identical with and without it. Use `skin=None` for the stock G1.
 .venv/bin/python scripts/render.py                          # regenerate media/ (add --room <name> for other rooms)
 .venv/bin/python scripts/render_extras.py                   # collision-overlay + moving-parts images
 .venv/bin/python scripts/rollout.py --task close_door --episodes 3 --video out/door.mp4
+.venv/bin/python scripts/move_fridge.py                     # scripted: Yash's daily fridge move (+ media/fridge.*)
 ```
 
 ## Train on it
@@ -59,6 +60,8 @@ info["is_success"]
 | `YashBot-CloseFridge-v0` | close the mini fridge he left open | fridge door < 5° |
 | `YashBot-Laundry-v0` | 3 pieces of laundry off the floor and into the hamper | all 3 in the hamper |
 | `YashBot-Trash-v0` | trash bag off the floor and into the bin | bag in the bin |
+| `YashBot-MoveFridge-v0` | **Yash's daily ritual**: drag the mini fridge out of the closet to the foot of his loft (don't ask why) | within 8 cm / 10° of his spot |
+| `YashBot-ReturnFridge-v0` | put it back in the closet nook | within 4 cm / 5° of home |
 
 Control runs at 50 Hz and actions are in [-1, 1]. Joint actions are position targets: 0 is the
 stand pose and ±1 is the joint limit. Rewards are dense (reach + progress) plus a success bonus
@@ -71,6 +74,17 @@ every step the chore stays done. `info` has `is_success` and every reward term.
   Use this to learn the chores without first solving walking.
 - `free` (43-dim action): full floating base with all 43 actuators, and the episode ends when the
   robot falls. This is the real-robot setting.
+
+**The fridge chores.** The fridge (31 kg with the microwave) is a real sliding body, sitting on
+furniture sliders (friction 0.25). It's wedged into its nook, so the only way out is pulling it
+from the front. The G1's finger motors are far too weak for that, so `move_fridge` turns on a
+**grip assist** by default: a closed hand within 3 cm of one of the fridge's handholds locks onto
+it until the hand opens. This is a sim shortcut, not real physics. A scripted demo moves it 10/10
+times (`scripts/move_fridge.py`):
+
+![fridge](media/fridge.gif)
+
+Both fridge chores are skipped in `units_triple`, where the fridge already sits at the loft.
 
 Holonomic mode can still reach the floor (crouch + lean + reach, scripted in `tests/`):
 

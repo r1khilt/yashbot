@@ -17,17 +17,28 @@ def _center(rect):
     return np.array([(x0 + x1) / 2, (y0 + y1) / 2])
 
 
+def _runs(task, room):
+    """Skip the test if `room` can't run `task` (its LAYOUT lacks a key the task needs)."""
+    missing = [k for k in TASKS[task]().layout_keys if k not in rooms.get(room).LAYOUT]
+    if missing:
+        pytest.skip(f"{room} has no {missing} for {task}")
+
+
 def test_layout(room):
     """LAYOUT has everything the env, tasks and render.py read, and it fits the room."""
     env = YashBotEnv("laundry", room=room)
     lay = env.room.LAYOUT
     x0, x1, y0, y1 = lay["bounds"]
-    for rect in (lay["floor_clear"], *(lay["spawn"][t] for t in ("lights_off", "close_door", "close_fridge"))):
+    for rect in (lay["floor_clear"], *lay["spawn"].values()):
         assert x0 <= rect[0] < rect[1] <= x1 and y0 <= rect[2] < rect[3] <= y1, rect
     assert env.base_is_free(lay["robot_spawn"])
     assert lay["hamper_r"] > 0 and lay["trash_bin_r"] > 0
+    for key in ("fridge_home", "fridge_yash_spot"):
+        if key in lay:
+            assert len(lay[key]) == 3 and x0 < lay[key][0] < x1 and y0 < lay[key][1] < y1
     for task in TASKS:
-        env.model.camera(lay["task_camera"][task])  # KeyError if missing
+        if all(k in lay for k in TASKS[task]().layout_keys):
+            env.model.camera(lay["task_camera"][task])  # KeyError if missing
     assert all(len(p) == 3 for p in lay["hero"])
     assert {"center", "radius", "height"} <= set(lay["tour"])
 
@@ -50,6 +61,7 @@ def test_gym_ids_default_to_default_room():
 @pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("task", list(TASKS))
 def test_reset_and_random_steps(task, mode, room):
+    _runs(task, room)
     env = YashBotEnv(task, mode, room=room)
     env.action_space.seed(0)
     obs, info = env.reset(seed=0)
@@ -182,6 +194,7 @@ def test_zero_action_stands(mode, room):
 
 @pytest.mark.parametrize("task", list(TASKS))
 def test_doing_nothing_does_not_succeed(task, room):
+    _runs(task, room)
     env = YashBotEnv(task, room=room)
     env.reset(seed=0)
     info = _hold(env, 100)  # 2 s of zero action

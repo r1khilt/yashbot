@@ -35,8 +35,14 @@ WINDOW = dict(x0=-1.25, x1=1.20, z0=0.86, z1=2.40, sill_y=1.86)
 ALCOVE = dict(x0=-0.38, x1=0.565, y=-1.38, left=-0.70, right=0.80)
 CLOSET_Y = -1.52
 DOOR = dict(x0=-0.355, x1=0.50, y=-2.07, t=0.045, h=2.345, knob_z=0.96)
-FRIDGE = dict(x0=-1.79, x1=-1.32, back=-2.05, front=-1.58, h=0.80, door_t=0.045, split=0.545)
-MICROWAVE = dict(front=-1.60, depth=0.38, h=0.26)
+# the fridge stands 5 mm off the entry wall, so the wall backs it when its door is pushed shut
+FRIDGE = dict(x0=-1.79, x1=-1.32, back=-2.07, front=-1.60, h=0.80, door_t=0.045, split=0.545)
+MICROWAVE = dict(front=-1.62, depth=0.38, h=0.26)
+# the fridge + microwave are one free body (~20 kg fridge, compressor low at the back, + an 11 kg
+# microwave) on furniture sliders: carpet friction 0.25, so the robot can slide it without tipping it
+FRIDGE_MASS = dict(cabinet=13.5, freezer_door=0.5, compressor=6.0, microwave=11.0)
+FRIDGE_FRICTION = 0.25
+FRIDGE_GRIP_Z = FRIDGE["h"] - 0.03  # the grip sites' (handholds') height: just under the cabinet's top
 SWITCH = dict(x=-0.46, y=ALCOVE["y"], z=1.20)       # room face of the left end wall, latch side
 SWITCH_ON = 0.25                                     # initial light_switch qpos: lights on
 HAMPER = dict(x=1.84, y=-0.66, r=0.19, h=0.52)      # round lattice laundry basket, bunk foot
@@ -72,11 +78,19 @@ LAYOUT = dict(
         lights_off=(-0.60, -0.28, -1.10, -0.80),     # in front of the switch, left of the door
         close_door=(0.72, 1.05, -1.08, -0.78),       # on the knob (room-face) side of the open leaf
         close_fridge=(-0.95, -0.66, -1.10, -0.88),   # facing the open door's outer face
+        move_fridge=(-1.65, -1.45, -1.12, -0.92),    # in front of the nook, facing the fridge
+        return_fridge=(-1.10, -0.88, -1.10, -0.90),  # east of the loft-foot spot, facing the fridge's front
     ),
+    # the fridge's (x, y, yaw) poses: body origin on the floor at the cabinet's footprint center, yaw =
+    # heading of its front (door) face. Home: in its nook between the dresser and the bin, front +y.
+    fridge_home=((FRIDGE["x0"] + FRIDGE["x1"]) / 2, (FRIDGE["back"] + FRIDGE["front"]) / 2, np.pi / 2),
+    # where Yash moves it every day: the foot of his loft, back toward the towel-bar wall (2.5 cm clear of
+    # the bar), front +x into the room so its door opens, between the bin and the loft's foot frame
+    fridge_yash_spot=(-1.78, -0.97, 0.0),
     hamper_r=0.15,
     trash_bin_r=0.10,
     task_camera=dict(lights_off="cam_window", close_door="cam_window", close_fridge="cam_window",
-                     laundry="cam_corner", trash="cam_window"),
+                     laundry="cam_corner", trash="cam_window", move_fridge="cam_fridge", return_fridge="cam_fridge"),
     # from the loft/window corner: bunk, lime door, closets, fridge and bin behind the robot
     hero=((-0.55, 1.50, 2.05), (0.35, -1.30, 0.80)),     # frustum ray-cast clear (fovy 65)
     # dollhouse orbit: above the walls (the ceiling is hidden), eyes clamped inside the footprint
@@ -196,15 +210,24 @@ def door(w):
 
 # ---------------------------------------------------------------------------- fridge + microwave
 def fridge(w, microwave_front=True):
-    """The mini fridge + microwave (static body `fridge`) and the fridge door (body `fridge_door`).
-    microwave_front=False leaves out the microwave's modeled glass, panel and handle (for a photo)."""
-    f = FRIDGE
+    """The mini fridge + microwave (free body `fridge`, freejoint `fridge_free`; the microwave is a geom of
+    it) and the fridge door (hinged child body `fridge_door`), plus the floor sites `fridge_home` and
+    `fridge_yash_spot` (world). microwave_front=False leaves out the microwave's modeled glass, panel and
+    handle (for a photo)."""
+    f, fm = FRIDGE, FRIDGE_MASS
     x0, x1, back, front, h, t = f["x0"], f["x1"], f["back"], f["front"], f["h"], f["door_t"]
     face = front + t
     b = Body(w, "fridge", origin=((x0 + x1) / 2, (back + front) / 2, 0))
-    b.box(x0, x1, back, front, 0.0, h, "yr_black", "col", name="fridge_body")
+    b.b.add_freejoint(name="fridge_free")
+    # the cabinet carries the floor contact: priority 1, so its slider friction beats the carpet's
+    b.box(x0, x1, back, front, 0.0, h, "yr_black", "col", name="fridge_body", mass=fm["cabinet"],
+          friction=[FRIDGE_FRICTION, 0.005, 0.0001], priority=1)
+    # the compressor: hidden ballast low at the back (the cabinet's mass center is ~0.3 m up)
+    b.box(x0 + 0.08, x1 - 0.08, back + 0.02, back + 0.17, 0.01, 0.17, "yr_black_matte", "vis",
+          mass=fm["compressor"])
     # freezer door (fixed) on top, its grip lip and the energy label
-    b.box(x0 + 0.003, x1 - 0.003, front, face, f["split"] + 0.006, h - 0.004, "yr_black", "col")
+    b.box(x0 + 0.003, x1 - 0.003, front, face, f["split"] + 0.006, h - 0.004, "yr_black", "col",
+          mass=fm["freezer_door"])
     b.box(x0 + 0.003, x1 - 0.003, face, face + 0.012, f["split"] + 0.006, f["split"] + 0.022, "yr_black_matte", "vis")
     b.box(x1 - 0.17, x1 - 0.04, face, face + 0.001, h - 0.12, h - 0.05, "yr_label", "vis")
     b.box(x0 + 0.01, x1 - 0.01, front, front + 0.004, 0.0, 0.045, "yr_black_matte", "vis")   # toe grille
@@ -215,7 +238,8 @@ def fridge(w, microwave_front=True):
     # microwave on top: body, door glass on the left, handle + panel on the right (-x)
     mw = MICROWAVE
     my0, my1 = h + 0.003, h + 0.003 + mw["h"]
-    b.box(x0, x1, mw["front"] - mw["depth"], mw["front"], my0, my1, "yr_black", "col", name="microwave")
+    b.box(x0, x1, mw["front"] - mw["depth"], mw["front"], my0, my1, "yr_black", "col", name="microwave",
+          mass=fm["microwave"])
     if microwave_front:
         b.box(x0 + 0.13, x1 - 0.03, mw["front"], mw["front"] + 0.004, my0 + 0.04, my1 - 0.04, "yr_mw_glass", "vis")
         b.box(x0 + 0.03, x0 + 0.11, mw["front"], mw["front"] + 0.003, my0 + 0.06, my1 - 0.04, "yr_black_matte",
@@ -239,6 +263,20 @@ def fridge(w, microwave_front=True):
                  mass=0.02)
     door.site("fridge_handle", (x0 + 0.022, face + 0.033, (hz0 + hz1) / 2), 0.015)
     door.box(x0 + 0.02, x0 + 0.09, face, face + 0.001, dz1 - 0.07, dz1 - 0.045, "yr_brushed", "vis")   # logo
+
+    # task sites: the front face's center, and handholds near the top of the cabinet where the grip assist
+    # latches a hand: on the front face 6 cm in from each side (fl, fr), and on each side near its front
+    # and back edges (lf, lb, rf, rb); l / r as seen facing the front (here l is +x). They sit 2.5 cm off
+    # the face, where the center of a hand resting on it is.
+    b.site("fridge_front", ((x0 + x1) / 2, face, h / 2))
+    g = 0.025
+    for name, x, y in (("fl", x1 - 0.06, face + g), ("fr", x0 + 0.06, face + g), ("lf", x1 + g, front - 0.085),
+                       ("lb", x1 + g, back + 0.06), ("rf", x0 - g, front - 0.085), ("rb", x0 - g, back + 0.06)):
+        b.site(f"fridge_grip_{name}", (x, y, FRIDGE_GRIP_Z))
+    for name in ("fridge_home", "fridge_yash_spot"):
+        x, y, yaw = LAYOUT[name]
+        w.b.add_site(name=name, pos=[x, y, 0.0], quat=[np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)],
+                     size=[0.03, 0, 0], group=4)
     return b, door
 
 
@@ -336,6 +374,9 @@ def cameras(w):
         ("cam_window", (0.0, 1.50, 2.35), (-0.35, -1.50, 0.70), 72),
         # cam_corner: in front of the loft's foot, looking across the floor to the bunk and the hamper
         ("cam_corner", (-0.80, -0.85, 2.40), (1.45, 0.25, 0.10), 64),
+        # cam_fridge: high over the open floor, looking west down the corridor between the closets and the
+        # loft: the fridge's nook (left, past the shelving) and the loft's foot (right)
+        ("cam_fridge", (0.95, -0.78, 2.45), (-0.95, -1.18, 0.30), 60),
     ]:
         w.b.add_camera(name=name, pos=eye, quat=look_at_quat(eye, tgt), fovy=fovy)
     # straight down, orthographic, +x right / +y up; fovy is the frustum height in meters
