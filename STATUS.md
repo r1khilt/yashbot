@@ -10,6 +10,7 @@ _Last updated: 2026-12-16 by Rikhil's Codex (README and HD demos)._
 
 | Area | Files | Owner | Status |
 |---|---|---|---|
+| Yash's foam slides | `yashbot/skins/`, skin tests, dorm preview and export, render materials and README media | Rikhil's Codex | In progress |
 | Repository guide | `README.md` and supporting media in `media/` | Rikhil's Codex | Done, see [HD demos](README.md#two-chores-in-our-dorm) |
 | Measured HD dorm | New HD room, EECS Time assets, render/export tools and tests, room registration, HD guide and previews | Rikhil's Codex | Done, see [HD guide](docs/dorm_hd.md) |
 | Scene / robot / infra | `yashbot/scene.py`, `yashbot/robot.py`, `pyproject.toml`, `README.md`, `STATUS.md` | Rikhil's Claude | done |
