@@ -16,6 +16,8 @@ from . import yash_room_common as scan
 from .hd_beds import build_beds, build_chair
 from .hd_closets import build_closets
 from .hd_entry import ENTRY_LEFT, ENTRY_RIGHT, LIGHTS_SPAWN, PLATE_Z, SHELF_MID, build_entry
+from .hd_backpack import build_backpack
+from .hd_purifier import build_purifier
 from .hd_props import build_props
 from .hd_shoes import build_shoes
 from .hd_study import build_study
@@ -215,11 +217,16 @@ def _appliances(spec, w, photos):
 def _cameras(w):
     scan.cameras(w)
     for name, eye, target, fov in [
-        ("cam_interior", (-.065, -1.375, 1.335), (.035, 1.12, 1.238), 66),
-        ("cam_entry", (.86, 1.44, 1.63), (-.17, -1.46, 1.20), 53),
+        ("cam_interior", (-.077, -1.45, 1.315), (-.077, 1.12, 1.33), 90),
+        ("cam_entry", (.52, 1.39, 1.50), (-.01, -1.46, 1.28), 63),
         ("cam_threshold", (.19, -2.76, 1.55), (-.15, -.78, 1.39), 60),
         ("cam_switch", (.21, -1.56, 1.395), (ENTRY_LEFT, SHELF_MID, PLATE_Z), 32),
         ("cam_desk", (-.20, -.64, 1.287), (-1.6, .35, 1.02), 42),
+        ("cam_purifier", (.22, -.43, .606), (1.04, -.055, .222), 41),
+        ("cam_fan", (.327, 1.18, 1.17), (.684, 1.645, .953), 45),
+        ("cam_bunk", (-.55, -1.16, 1.56), (1.31, .55, 1.14), 65),
+        ("cam_clamp", (.11, -.99, 1.84), (1.09, -.38, 1.968), 33),
+        ("cam_wardrobe", (.90, -.78, 1.59), (1.305, -1.8, 1.58), 67),
     ]:
         w.b.add_camera(name=name, pos=eye, quat=look_at_quat(eye, target), fovy=fov)
 
@@ -236,7 +243,8 @@ def build_room(spec):
     build_beds(spec, w)
     build_shoes(spec, w)
     build_study(spec, w, photos)
-    room._backpack(spec, w)
+    build_purifier(spec, w)
+    build_backpack(spec, w)
     for name, (dx, dy, yaw) in room.CHAIR_POSE.items():
         x, y = scan.CHAIRS[name]
         # Slide the window chair under the laptop to clear the right-hand drawer bank.

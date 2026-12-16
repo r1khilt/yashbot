@@ -212,6 +212,108 @@ function bedding(group, style) {
   }
 }
 
+// Sample an actual cloth panel, including its relief, before the room is
+// serialized. Winding is explicit because MuJoCo culls the inner surfaces.
+function surface(cols, rows, point, inside = false) {
+  const geo = new THREE.PlaneGeometry(1, 1, cols, rows);
+  const p = geo.attributes.position, faces = geo.index.array;
+  for (let i=0; i<p.count; i++) p.setXYZ(i, ...point((i%(cols+1))/cols, Math.floor(i/(cols+1))/rows));
+  if (!inside) {
+    for (let i=0; i<faces.length; i+=3) [faces[i], faces[i+1]] = [faces[i+1], faces[i]];
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function organizer(caddy, add, loft) {
+  const fabric = loft ? 'yr_gray_cloth' : 'yr_charcoal';
+  const tape = loft ? 'yr_sheet_gray' : 'yr_black_cloth';
+  const piece = (geo, label, mat) => add(caddy, geo, 'caddy' + label, mat);
+  // The lower gusset draws in, while the loaded sides bow out midway.
+  // Vary the tension between the two straps, leaving a stiffer turned hem.
+  function bag(a, t, inset = 0) {
+    const u=cos(a), v=sin(a);
+    const rim = Math.pow(u**6 + v**6, -1/6);
+    const crease = .004*sin(19*a + 7*t) + .002*cos(31*a - 11*t) + .003*sin(5*a + 25*t);
+    const pressure = .008*sin(PI*t) + crease*sin(PI*t)**.6 - inset;
+    const x = .146 + u*(rim*(.069+.013*t)+pressure);
+    const y = v*(rim*(.153+.022*t)+pressure);
+    const z = -.242 + t*.190 + u*.008*(t-1) - (.012+.008*u)*(1-v*v) + .004*sin(6*a-1.5*t);
+    return [x, y, z];
+  }
+  piece(surface(100,24,(u,v)=>bag(turn*u,v)), '', fabric);
+  piece(surface(100,24,(u,v)=>bag(turn*u,v,.002), true), '_lining','yr_sheet_gray');
+  for (const side of [-1,1]) {
+    const floor = new THREE.CircleGeometry(1,100);
+    floor.attributes.position.setXYZ(0,.146,0,-.255+side*.001);
+    for (let i=0; i<=100; i++) floor.attributes.position.setXYZ(i+1,...bag(side*turn*i/100,0));
+    floor.computeVertexNormals();
+    if (side > 0) piece(floor, '_lining','yr_sheet_gray');
+    else piece(floor,'',fabric);
+  }
+  function welting(at, size) {
+    const curve = Array.from({length:96}, (_,i)=>bag(turn*i/96,at,-.0008));
+    piece(tube(curve,size,104,true), '_binding',tape);
+  }
+  welting(0,.002);
+  welting(1,.0038);
+  piece(surface(100,3,(u,v)=>bag(turn*u,.922+.078*v,-.001)), '_binding',tape);
+  // The outer pockets have individual gussets, hems and seams. Their
+  // mouths pull away from the bag, especially around the yellow slip.
+  const slots = loft ? 3 : 2;
+  for (let i=0; i<slots; i++) {
+    function pocket(u,v) {
+      const a = Math.atan((i+u)*2/slots-1);
+      const sag = sin(u*PI);
+      const p = bag(a,.035+v*(.66-.09*sag));
+      p[0] += .002 + sag*(.014+.025*v+.003*sin(14*u+2*v))*Math.min(1, v*4);
+      return p;
+    }
+    piece(surface(24,20,pocket), '_pockets', fabric);
+    piece(surface(24,20,pocket,true), '_pockets', fabric);
+    piece(tube(Array.from({length:24}, (_,k)=>pocket(k/23,1)), .0019,26), '_binding',tape);
+    piece(tube(Array.from({length:18}, (_,k)=>pocket(0,k/17)), .0016,20), '_binding',tape);
+  }
+  // Stitch the webbing and hook wires over the 32 mm rail. Both hook
+  // bends are tangent to its top and extend down behind it.
+  for (const side of [-1,1]) {
+    const y = .093*side;
+    const wire = [[-.021,y,-.055],[-.021,y,-.008],[-.016,y,.002],[0,y,.002],
+      [.022,y,.002],[.041,y,-.006],[.061,y,-.038],[.084,y,-.071]];
+    piece(tube(wire,.0023,32),'_hooks',loft?'yr_chrome':'yr_black_matte');
+    const path = new THREE.CatmullRomCurve3(wire.map(([x,,z])=>new THREE.Vector3(x,.127*side,z)));
+    function strap(u,v) {
+      const p=path.getPoint(v);
+      return [p.x, p.y+.019*(u-.5), p.z];
+    }
+    piece(surface(4,26,strap), '_binding',tape);
+    piece(surface(4,26,strap,true), '_binding',tape);
+  }
+  if (loft) {
+    // Turquoise packet with a leaf print peeking out of the pale organizer.
+    const pack = new THREE.Group();
+    // The lower corner rests in the gusset, leaving the print visible
+    // over the front edge even when viewed from just below the rail.
+    pack.position.set(.144,.003,-.147);
+    pack.rotation.set(.112,.11,-.058);
+    caddy.add(pack);
+    add(pack,H.box(THREE,mats.wood,.09,.235,.19,{r:.011}).geometry,'caddy_packet','yr_teal',true);
+    for (let i=0; i<7; i++) {
+      const petal = new THREE.SphereGeometry(1,10,6).scale(.010,.026,.0018)
+        .rotateZ(.7*sin(2*i)).translate(.019*cos(2*i),.027*i-.083,.095);
+      add(pack,petal,'caddy_print','yr_white_cloth');
+    }
+  } else {
+    const note = (u,v) => [.241 + .01*sin(PI*v), .024 + .059*u + .02*v,
+      -.184 + .142*v - .033*v**9 + .005*cos(3*u)];
+    piece(surface(8,20,note), '_slip','yr_mustard');
+    piece(surface(8,20,note,true), '_slip','yr_mustard');
+    const wire = [[.115,-.06,-.219],[.104,-.13,-.11],[.095,-.144,-.039],
+      [.167,-.147,-.014],[.233,-.122,-.053],[.248,-.104,-.132]];
+    piece(tube(wire,.0018,28),'_cable','yr_black_matte');
+  }
+}
+
 // These rail accessories are particular to the filmed room (32–34s, 51–55s).
 function accessories(kind, room) {
   const loft = kind === 'loft', sign = loft ? 1 : -1;
@@ -251,16 +353,7 @@ function accessories(kind, room) {
   const caddy = new THREE.Group();
   caddy.position.set(rail, room.y1 - 0.43, room.rail);
   caddy.scale.x = sign;
-  const panel = (w, d, h, x, y, z) => H.box(THREE, mats.wood, w, d, h, { r: 0.003 }).geometry.translate(x, y, z);
-  const pocket = g => add(caddy, g, 'caddy', loft ? 'yr_gray_cloth' : 'yr_charcoal', true);
-  pocket(panel(0.15, 0.32, 0.008, 0.155, 0, -0.222));
-  for (const x of [0.084, 0.226]) pocket(panel(0.008, 0.32, 0.15, x, 0, -0.146));
-  for (const y of [-0.156, 0.156]) pocket(panel(0.135, 0.008, 0.15, 0.155, y, -0.146));
-  for (const side of [-1, 1]) {
-    const points = [[-0.026, -0.045], [-0.018, 0.006], [0.022, 0.006], [0.085, -0.072], [0.085, -0.11]];
-    const hook = new THREE.CatmullRomCurve3(points.map(([x, z]) => new THREE.Vector3(x, 0.115 * side, z)));
-    add(caddy, new THREE.TubeGeometry(hook, 16, 0.0035, 6), 'caddy_hooks', 'yr_chrome');
-  }
+  organizer(caddy,add,loft);
 }
 
 for (const [kind, room] of Object.entries(layout)) {

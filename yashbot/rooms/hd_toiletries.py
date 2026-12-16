@@ -76,6 +76,10 @@ class _Item:
     def trim(self, points, radii, mat):
         """Sweep cord, straps or a molded grip along a curved path."""
         p = np.array(points, dtype=float)
+        for _ in range(2):
+            # Chaikin smoothing with fixed ends.
+            pairs = p[:-1, None] + np.diff(p, axis=0)[:, None] * np.array([[.25], [.75]])
+            p = np.vstack((p[0], pairs.reshape(-1, 3), p[-1]))
         normal = np.gradient(p, axis=0)
         normal /= np.linalg.norm(normal, axis=1, keepdims=True)
         axis = np.eye(3)[np.max(abs(normal), axis=0).argmin()]
@@ -83,8 +87,8 @@ class _Item:
         a /= np.linalg.norm(a, axis=1, keepdims=True)
         b = np.cross(normal, a)
         t = np.arange(12) * pi / 6
-        self.mesh(p[:, None] + radii[0]*a[:, None]*np.cos(t[:, None]) +
-                  radii[1]*b[:, None]*np.sin(t[:, None]), mat)
+        rings = p[:, None] + radii[0]*a[:, None]*np.cos(t[:, None]) + radii[1]*b[:, None]*np.sin(t[:, None])
+        self.mesh(np.concatenate([0.99*p[:1, None]+.01*rings[:1], rings, 0.99*p[-1:, None]+.01*rings[-1:]]), mat)
 
     def cap(self, z, height, radius, mat, *, flutes=False):
         top = z + height
@@ -129,6 +133,9 @@ def _trays(spec, shelf, z):
                 (7, 1, 1)], "hd_pack_ivory", power=6)
     left.shell([(5, 89, 106), (6, 90, 107), (10, 92, 109), (12, 91, 108)], "yr_alu", power=6)
     left.contact(.09, .108, .007)
+    for side in (-1, 1):
+        left.local.box(side*.088, side*.094, -.103, .103, .007, .034)
+        left.local.box(-.085, .085, side*.104, side*.110, .007, .034)
     _pump(_Item(spec, left.body, "tray_lotion_0", -.595, -1.949, z+.007, .38),
           0, "hd_pack_ivory", "hd_pack_olive", 202)
     _tube(_Item(spec, left.body, "tray_cleanser", -.521, -1.986, z+.007, .12), 1, 123, "hd_pack_blue", -7)
@@ -140,6 +147,9 @@ def _trays(spec, shelf, z):
                  (101, 97, 113), (103, 94, 110), (101, 91, 107), (9, 77, 94), (5, 74, 91), (5, 1, 1)],
                 "yr_clear_bin", power=7)
     right.shell([(94, 95, 111), (97, 98, 114), (101, 98, 114), (103, 95, 111)], "yr_liner_edge", power=7)
+    right.trim([(-15, -111, 89), (-27, -110, 134), (-45, -104, 191), (-66, -85, 244),
+                (-68, -47, 252), (-68, 60, 252), (-62, 91, 244), (-40, 106, 192),
+                (-28, 110, 128), (-15, 111, 89)], (3, 11), "yr_liner_edge")
     right.contact(.08, .097, .005)
     for side in (-1, 1):
         right.local.box(side*.085, side*.09, -.104, .104, .005, .102)
@@ -153,7 +163,7 @@ def _trays(spec, shelf, z):
                "yr_black", label=(5, 60, 184))
     wash.cap(190, 28, 19, "hd_pack_orange", flutes=True)
     wash.contact(.028, .032, .21)
-    tonic = _Item(spec, right.body, "tray_serum", -.511, -1.535, z+.005, -.25)
+    tonic = _Item(spec, right.body, "tray_serum", -.524, -1.535, z+.005, -.25)
     tonic.shell([(0, 1, 1), (0, 23, 23), (4, 25, 25), (133, 25, 25), (138, 23, 23),
                  (144, 16, 16), (145, 10, 10), (145, 1, 1)], "yr_black", label=(3, 54, 130))
     tonic.cap(143, 18, 13, "yr_black", flutes=True)
@@ -174,10 +184,11 @@ def _supplies(spec, world, shelf, z):
     jug = _Item(spec, shelf, "shelf_detergent", -.615, -1.929, z, -.04)
     jug.shell([(0, 1, 1), (0, 42, 50), (7, 49, 59), (21, 50, 61), (44, 51, 60),
                (99, 48, 47, 0, 9), (154, 43, 46, 0, 12), (177, 39, 42, 0, 13),
-               (193, 30, 30, 0, 12), (195, 1, 1, 0, 12)], "yr_red", label=(7, 9, 182))
+               (193, 31, 31, 0, 2), (195, 1, 1)], "yr_red", label=(7, 9, 182))
     jug.trim([(0, -34, 21), (0, -63, 30), (0, -82, 48), (0, -89, 84),
               (0, -81, 125), (0, -60, 153), (0, -27, 171), (0, -13, 170)], (12, 15), "hd_pack_red")
-    jug.local.cyl((0, .012, .192), (0, .012, .228), .031, "hd_pack_blue", "col")
+    jug.cap(193, 34, 31, "hd_pack_blue", flutes=True)
+    jug.local.cyl((0, 0, .192), (0, 0, .228), .031)
     jug.contact(.048, .058, .19)
     jug.local.cyl((0, -.079, .04), (0, -.079, .14), .014)
     _pump(_Item(spec, shelf, "shelf_pump", -.605, -1.788, z, -.10), 8, "yr_black", "yr_black", 236)
@@ -235,7 +246,7 @@ def _top(spec, shelf, z):
                 (74, 87, 174), (97, 85, 171), (128, 83, 167), (152, 79, 166),
                 (170, 67, 152), (182, 48, 141), (184, 1, 1)], "yr_black_cloth",
                label=(14, 20, 174), power=5, fabric=True)
-    case.shell([(5, 80, 168), (8, 84, 171), (19, 87, 173)], "yr_black_cloth", power=5)
+    case.shell([(5, 84, 170), (8, 86, 172), (19, 90, 174)], "yr_black_cloth", power=5)
     for side in (-1, 1):
         case.trim([(74*side, -94, 153), (87*side, -93, 126), (96*side, -86, 85),
                    (99*side, -60, 53), (101*side, -26, 39), (101*side, 12, 36),

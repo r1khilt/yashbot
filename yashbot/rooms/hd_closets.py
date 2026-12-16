@@ -11,7 +11,7 @@ import mujoco
 import numpy as np
 
 from .hd_storage import build_storage
-from .hd_garments import hang_clothes
+from .hd_garments import folded_shirt, hang_clothes, hanging_towel
 from .hd_entry import ENTRY_RIGHT, _bottle
 from .yash_room import ROD_Y, ROD_Z, SHELF_Z, _ell, _soft
 from .yash_room_common import (ALCOVE, CART, CLOSET_CLOTHES, CLOSET_Y, CORNER_BAG, LEFT_DRESSER,
@@ -78,9 +78,7 @@ def _dresser_top(spec, w):
     z = LEFT_DRESSER["h"]
     for i, color in enumerate(("charcoal", "white_cloth", "red")):
         x = -0.861 + 0.008 * sin(i)
-        shirt = Body(w, f"folded_shirt_{i}", (x, -1.74, z + 0.054*i))
-        _soft(spec, shirt, (x, -1.74, z + 0.027 + 0.054*i), (0.13, 0.175, 0.027), "yr_" + color,
-              e=0.32, yaw=0.07 * sin(i), role="col")
+        folded_shirt(spec, w, i, color, x, -1.74, z + .054*i)
     _bottle(w, "dresser_lotion", -1.066, -1.644, z, 0.039, 0.183, "cream", "white")
     _bottle(w, "dresser_tonic", -1.18, -1.75, z, 0.029, 0.108, "black_matte", "brushed")
     _bottle(w, "dresser_deodorant", -1.218, -1.611, z, 0.032, 0.116, "red", "cream")
@@ -96,10 +94,8 @@ def _towel_bar(spec, w):
     b.cyl((x, y0 + 0.02, z), (x, y1 - 0.02, z), 0.010, "yr_chrome", "col")
     for y in (y0 + 0.02, y1 - 0.02):
         b.cyl((X0, y, z), (x, y, z), 0.012, "yr_chrome", "col")
-    for i, (y, low, mat) in enumerate(((-1.11, 0.36, "yr_gray_cloth"), (-0.87, 0.50, "yr_charcoal"))):
-        _soft(spec, b, (x, y, (z + 0.02 + low) / 2), (0.021, 0.113, (z + 0.02 - low) / 2),
-              mat, e=0.25, name=f"hanging_towel_{i}")
-        b.box(x - 0.02, x + 0.02, y - 0.11, y + 0.11, low, z + 0.02)
+    for i, (y, low, color) in enumerate(((-1.11, 0.36, "gray_cloth"), (-0.87, 0.50, "charcoal"))):
+        hanging_towel(spec, w, i, color, x, y, z, low)
 
 
 def _cart(spec, w):

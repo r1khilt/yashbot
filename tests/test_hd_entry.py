@@ -53,3 +53,45 @@ def test_loose_shelf_props_rest_on_board(model):
     for body in ("shelf_deodorant", "shelf_spray"):
         assert model.joint(body + "_free").type[0] == mujoco.mjtJoint.mjJNT_FREE
         np.testing.assert_allclose(d.body(body).xpos, model.body(body).pos, atol=0.001)
+
+
+def _vertical_extent(model, data, label):
+    # Check the rendered vertices, even when the contact proxy is well seated.
+    geom = model.geom(label)
+    world = data.geom(label)
+    mesh = model.mesh(geom.dataid[0])
+    start = mesh.vertadr[0]
+    points = model.mesh_vert[start:start + mesh.vertnum[0]]
+    z = points @ world.xmat.reshape(3, 3)[2] + world.xpos[2]
+    return z.min(), z.max()
+
+
+def test_fan_mesh_support_and_swivel(model):
+    d = mujoco.MjData(model)
+    mujoco.mj_forward(model, d)
+    fans = ["loft_clip_fan", "bunk_clip_fan", "window_desk_fan"]
+    for side in ("loft", "bunk"):
+        guard, pad, clamp, tray, foot = [_vertical_extent(model, d, side + suffix) for suffix in
+                                         ("_guard", "_clamp_pad", "_clamp", "_fan_tray", "_clip_fan_base")]
+        assert pad[0] == pytest.approx(guard[1], abs=1e-5)
+        assert tray[0] == pytest.approx(clamp[1], abs=1e-5)
+        assert foot[0] == pytest.approx(tray[1], abs=1e-5)
+    top = d.geom("window_desk_top").xpos[2] + model.geom("window_desk_top").size[2]
+    assert _vertical_extent(model, d, "window_desk_fan_base")[0] == pytest.approx(top, abs=1e-5)
+    for angle in np.linspace(-np.pi/3, np.pi/3, 13):
+        for fan in fans:
+            d.joint(fan + "_swivel").qpos = angle
+        mujoco.mj_forward(model, d)
+        for fan in fans:
+            assert model.body(fan + "_head").id not in model.geom_bodyid[d.contact.geom]
+
+
+def test_purifier_grounded_next_to_post(model):
+    d = mujoco.MjData(model)
+    mujoco.mj_forward(model, d)
+    floor = d.geom("purifier_contact").xpos[2] - model.geom("purifier_contact").size[2]
+    assert floor == pytest.approx(0)
+    assert d.body("air_purifier").xpos[1] < d.body("backpack").xpos[1]
+    for name in ("backpack", "bunk_power_strip"):
+        for i in np.flatnonzero((model.geom_bodyid == model.body(name).id) & (model.geom_contype != 0)):
+            assert mujoco.mj_geomDistance(model, d, model.geom("purifier_contact").id, i, 1., None) > 0

@@ -35,10 +35,10 @@ RAILS = {
     "left": (
         (-.757, -.04, 0, "tee", .68, .41), (-.809, -.025, 1, "tee", .699, .46),
         (-.849, .018, 2, "sweatshirt", .695, .606), (-.913, .010, 3, "jacket", .75, .57),
-        (-.976, .053, 4, "tee", .78, .425), (-1.024, .091, 5, "tee", .705, .455),
-        (-1.076, .120, 6, "tee", .718, .42), (-1.133, .174, 7, "tee", .69, .48),
+        (-.976, .053, 4, "tee", .752, .425), (-1.024, .091, 5, "tee", .705, .455),
+        (-1.076, .120, 6, "tee", .695, .42), (-1.133, .174, 7, "tee", .69, .48),
         (-1.202, .255, 23, "tee", .653, .399), (-1.295, .385, 8, "tee", .673, .36),
-        (-1.842, .894, 23, "fleece", .65, .705), (-1.984, .256, 10, "tee", .70, .422),
+        (-1.842, .894, 23, "fleece", .65, .688), (-1.984, .256, 10, "tee", .70, .422),
         (-2.032, .1, None, "", 0, 0), (-2.052, .1, None, "", 0, 0),
     ),
     "right": (
@@ -99,7 +99,7 @@ def _surface(spec, name, parts, swatch=None):
         if swatch is not None:
             row, col = divmod(swatch, COLS)
             coords.append((uv.reshape(-1, 2) + (col, row)) / (COLS, ROWS))
-    spec.add_mesh(name=name, uservert=np.concatenate(points).ravel(),
+    spec.add_mesh(name=name, uservert=np.concatenate(points).ravel(), smoothnormal=True,
                   userface=np.concatenate(faces).astype(np.int32),
                   usertexcoord=np.concatenate(coords).ravel() if coords else [],
                   inertia=mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL)
@@ -205,10 +205,11 @@ def _garment(spec, tag, dye, style, drop, sleeve, rng):
         # Turn fabric back inside each opening, leaving a visible hem.
         radius[-1] -= .0024
         depth[-1] -= .0024
-        x = depth*np.sin(angle) + loose*(.009*crease + .007*np.sin(9*t + phase + side))
+        x = depth*np.sin(angle) + loose*(.006*crease + .007*np.sin(9*t + phase + side))
         if arm:
             x += side * t * (.010 + .012*sin(phase))
-        y = center + radius*np.cos(angle) + loose*(.008*np.sin(u - 2*t) + .003*np.cos(2*u))
+        ripple = (.003 if arm else .007) * (np.sin(u - 2*t) + .27*np.cos(2*u))
+        y = center + radius*np.cos(angle) + loose*ripple
         z = -d + loose*(.015*np.sin(2*angle+phase+3*t) + .004*np.sin(6*angle-4*t+side) + skew*np.cos(angle))
         if not arm:
             # Drop the front neckline while leaving the back supported.
@@ -216,8 +217,8 @@ def _garment(spec, tag, dye, style, drop, sleeve, rng):
             if fleece:
                 # Pleats descending from the shoulder caps and the folds
                 # that collapse against the zip, above the elastic waist.
-                tension = np.sin(13*a + 2*np.cos(4*t + a)) + .58*np.sin(21*a - 4*t)
-                x += .012 * tension * np.sin(pi*t)**.6
+                tension = np.sin(9*a + 2*np.cos(4*t + a)) + .43*np.sin(15*a - 4*t)
+                x += .011 * tension * np.sin(pi*t)**.6
                 x -= .014 * np.exp(-((y - .013)/.039)**2) * np.sin(angle)**3
                 y += .026 * t**1.5
                 z += .032 * t * np.cos(2*a + .4)
@@ -264,3 +265,59 @@ def hang_clothes(spec, closet, side):
             _surface(spec, tag + "_zip", [_tube(path, .0041, (0, 1, 0))])
             add("zip", tag + "_zip", "yr_charcoal")
         b.box(x - .026, x + .026, ROD_Y - .237, ROD_Y + .237, ROD_Z - max(drop, sleeve), ROD_Z - .1)
+
+
+def _textile(spec, b, panels, color):
+    name = b.b.name
+    _surface(spec, name, panels, 7)
+    _mat(spec, "hd_cloth_" + name, spec.material("yr_" + color).rgba,
+         texture="hd_cloth_swatch", specular=.04)
+    b.b.add_geom(name=name, type=MESH, meshname=name, material="hd_cloth_" + name, density=0, **ROLE["vis"])
+
+
+def folded_shirt(spec, w, i, color, x, y, z):
+    """A folded-over double layer with thin rolled edges and a tucked sleeve."""
+    b = Body(w, f"folded_shirt_{i}", (x, y, z))
+    u = np.linspace(-1, 1, 39)[:, None]
+    v = np.linspace(0, 1, 29)
+    panels = []
+    for j in range(2):
+        angle = np.linspace(-pi/2, pi/2, 9)
+        depth = .161 - .011*j + .009*cos(5*i + j)
+        p = np.r_[-depth + 2*depth*v[:-1], depth + .014*np.cos(angle), depth - 2*depth*v[1:]]
+        h = np.r_[-np.ones(28), np.sin(angle), np.ones(28)]
+        t = (p / depth + 1) / 2
+        wave = np.sin(7*u + 3*t + 4*i + j) + .37*np.sin(28*u - 4*t + i)
+        px = (.131 - .004*j)*u + .005*np.cos(8*t + i)*u + .009*i*(t - .5)
+        py = p + .005*wave - .009*np.abs(u)**6
+        pz = .0135 + .027*j + .013*h*(1 - .9*u**12) + .002*wave
+        # The unsupported corners sag and the folded seam undulates.
+        pz += .003*np.sin(10*t + 11*u + 2*i) * (.31 + .69*j) * (1 + h) * (1-u**8) / 2
+        uv = np.broadcast_arrays(.5 + .46*u, .07 + .78*t + .07*h)
+        panels.append((np.stack([px, py, pz], axis=-1), np.stack(uv, axis=-1)))
+    _textile(spec, b, panels, color)
+    b.box(x - .13, x + .13, y - .17, y + .17, z, z + .054)
+
+
+def hanging_towel(spec, w, i, color, x, y, z, low):
+    """Wrap a thick hemmed towel over the bar with staggered tails."""
+    b = Body(w, f"hanging_towel_{i}", (x, y, z))
+    u = np.linspace(-1, 1, 45)[:, None]
+    v = np.linspace(0, 1, 29)
+    arc = np.linspace(-pi/2, pi/2, 13)
+    d = np.r_[.79*v[:0:-1], -.023*np.cos(arc), v[1:]]
+    side = np.r_[-np.ones(28), np.sin(arc), np.ones(28)]
+    sag = np.clip(3*d, 0, 1)
+    folds = np.sin(8*u + i + 1.25*d) + .37*np.cos(15*u + 2*i - d)
+    px = .016*side + sag*(.009*folds + .004*np.cos(5*d + i))
+    py = u*(.101 + .009*sag) + .004*np.cos(5*d+i)
+    pz = -(z - low)*d + sag*(.009*folds + .018*u*(1-2*i))
+    # Return down the inside of the terry fabric. The two tails need both
+    # faces visible when looking up at the towel bar from below.
+    path = np.stack((px, py, pz), -1)
+    inner = path.copy()
+    inner[..., 0] -= .003*side
+    inner[..., 2] -= .003*(1-abs(side))
+    uv = np.stack(np.broadcast_arrays(.5 + .46*u, .11 + .88*d), axis=-1)
+    _textile(spec, b, [(np.hstack((path, inner[:, ::-1])), np.hstack((uv, uv[:, ::-1])))], color)
+    b.box(x - .026, x + .026, y - .11, y + .11, low, z + .02)

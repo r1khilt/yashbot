@@ -95,7 +95,17 @@ def build_beds(spec, w):
             body.cyl((center[0], center[1], low[2]), (center[0], center[1], high[2]), .097,
                      name=name + "_contact")
             continue
-        if part["collision"]:
+        if name.endswith("_caddy"):
+            # The soft sides have a little give. Keep the top open so a
+            # hand can still reach the contents between the narrow walls.
+            x0, y0, z0 = low
+            x1, y1, z1 = high
+            body.box(x0, x1, y0, y1, z0, z0 + .02, name=name + "_bottom")
+            for i in (0, 1):
+                x, y = (x0, y0) if i == 0 else (x1 - .012, y1 - .012)
+                body.box(x, x + .012, y0, y1, z0, z1, name=f"{name}_x{i}")
+                body.box(x0, x1, y, y + .012, z0, z1, name=f"{name}_y{i}")
+        elif part["collision"]:
             body.box(*np.column_stack((low, high)).ravel(), name=name + "_contact")
         elif name.endswith("_duvet"):
             # The hanging hem reaches well below the mattress. It should
