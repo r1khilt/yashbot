@@ -258,7 +258,7 @@ def _power_strip(spec, w, name, pos, yaw):
 
 def _stands(spec, w, z):
     # The two return bends and elongated openings in the black aluminum riser.
-    b = _item(w, "laptop_stand", (-1.751, .492, z), pi/2 - .14)
+    b = _item(w, "laptop_stand", (-1.748, .476, z), pi/2 - .14)
     for sign in (-1, 1):
         x = sign*.106
         b.box(x-.021, x+.021, -.105, .108, 0, .003, "yr_black_matte", "col")
@@ -416,6 +416,14 @@ def _loft_props(spec, w, z, photos):
     path = Path(__file__).resolve().parents[2] / "assets/dorm_hd/loft_mat.webp"
     with Image.open(path) as img:
         _mat(spec, "hd_mousepad_cloth", [1]*4, texture=_img_tex(spec, "hd_mousepad_tex", np.asarray(img)))
+    # Redraw the blurred screen using this repository's public-facing commands
+    # and generic document icons, retaining the window layout from frame 3844.
+    if "desk_laptop" in photos:
+        with Image.open(path.with_name("loft_terminal.webp")) as img:
+            mat = spec.material("yr_desk_laptop")
+            textures = [""] * int(mujoco.mjtTextureRole.mjNTEXROLE)
+            textures[1] = _img_tex(spec, "hd_terminal", np.asarray(img.convert("RGB")))
+            mat.textures = textures
     b = _item(w, "loft_mousepad", (-1.407, .004, z))
     b.box(-.152, .152, -.44, .44, 0, .003, "yr_mousepad", "col")
     _quad(spec, b, "mat_print", (.152, -.44, .0033), (0, .88, 0), (-.304, 0, 0), "hd_mousepad_cloth")
@@ -424,11 +432,11 @@ def _loft_props(spec, w, z, photos):
     _cord(spec, cord, "yr_black_matte", "usb", [(0, 0, .011), (-.002, -.024, .011),
           (-.023, -.041, .005), (-.162, -.051, .005), (-.284, -.039, .004),
           (-.395, -.021, .002), (-.435, .039, .002), (-.452, .18, .002),
-          (-.504, .279, .003), (-.521, .287, .085), (-.534, .29, .174)], .0018)
+          (-.504, .279, .003), (-.521, .287, .085), (-.554, .29, .172)], .0018)
     cord.cyl((0, .003, .011), (-.002, -.018, .011), .0036, "yr_black_matte", "vis")
     _laptop(spec, w, "loft_laptop", (-1.230, -.071, z + .003), pi / 2 + .044,
             "yr_desk_laptop" if "desk_laptop" in photos else "yr_screen_on")
-    b = _item(w, "loft_keyboard", (-1.71, .762, z), pi / 2 - .07)
+    b = _item(w, "loft_keyboard", (-1.71, .77, z), pi / 2 - .07)
     b.box(-.151, .151, -.061, .061, 0, .019, "yr_laptop", "col")
     b._add("vis", "hd_study_keys", None, True, None, type=MESH, meshname="study_caps", pos=[0, 0, .019])
     _cord(spec, b, "yr_black_matte", "usb", [(0, .059, .014), (-.029, .117, .005),

@@ -18,6 +18,7 @@ from .hd_closets import build_closets
 from .hd_entry import ENTRY_LEFT, ENTRY_RIGHT, LIGHTS_SPAWN, PLATE_Z, SHELF_BACK, SHELF_MID, build_entry
 from .hd_backpack import build_backpack
 from .hd_purifier import build_purifier
+from .hd_luggage import build_luggage
 from .hd_props import build_props
 from .hd_shoes import build_shoes
 from .hd_study import build_study
@@ -173,19 +174,6 @@ def _windows(spec, w):
         radiator.box(l+.05, r-.05, yc, yc+.011, bottom+.003, bottom+.009, "yr_heater", "vis")
 
 
-def _window_items(spec, w):
-    build_window_devices(spec, w)
-    suitcase = Body(w, "suitcase", (1, 1.69, 0))
-    room._soft(spec, suitcase, (1, 1.69, .35), (.093, .14, .31), "yr_black_cloth", e=.16)
-    suitcase.box(.907, 1.093, 1.55, 1.83, 0, .66)
-    for x in (.94, 1.06):
-        for y in (1.61, 1.78):
-            room._ell(suitcase, (x, y, .024), .024, "yr_chair_black")
-    bag = Body(w, "window_bag", (1, 1.69, .66))
-    room._soft(spec, bag, (1, 1.69, .76), (.10, .155, .10), "yr_red", e=.52, yaw=.12)
-    bag.box(.90, 1.10, 1.535, 1.845, .66, .86)
-
-
 def _appliances(spec, w, photos):
     # Preserve the calibrated combined mass and gripping sites. The microwave
     # is fixed to the cabinet, and its glass and control panel face the aisle.
@@ -207,7 +195,7 @@ def _cameras(w):
         ("cam_threshold", (.19, -2.76, 1.55), (-.15, -.78, 1.39), 60),
         ("cam_switch", (.135, -1.65, 1.34), (SHELF_BACK, SHELF_MID, PLATE_Z), 34),
         ("cam_desk", (-.16, .425, 1.24), (-1.66, .46, 1.028), 50),
-        ("cam_plants", (-1.59, -.105, .939), (-1.914, -.014, .850), 48),
+        ("cam_plants", (-1.458, .281, 1.01), (-1.91, .044, .853), 45),
         ("cam_purifier", (.22, -.43, .606), (1.04, -.055, .222), 41),
         ("cam_fan", (.327, 1.18, 1.17), (.684, 1.645, .953), 45),
         ("cam_bunk", (-.55, -1.16, 1.56), (1.31, .55, 1.14), 65),
@@ -215,7 +203,8 @@ def _cameras(w):
         ("cam_hamper", (.918, -.578, .736), (1.84, -.66, .261), 49),
         ("cam_cart", (.59, -.91, 1.18), (1.98, -.976, .88), 76),
         ("cam_mirror", (-.52, -.82, 1.28), (-2.05, -1.03, .982), 72),
-        ("cam_lamp", (-.257, .805, 1.14), (-.705, 1.70, .855), 89),
+        ("cam_tower", (-.81, 1.164, 1.235), (-.87, 1.673, .898), 54),
+        ("cam_lamp", (-.257, .805, 1.14), (-.705, 1.70, .94), 89),
         ("cam_wardrobe", (.90, -.78, 1.59), (1.305, -1.8, 1.58), 67),
     ]:
         w.b.add_camera(name=name, pos=eye, quat=look_at_quat(eye, target), fovy=fov)
@@ -227,7 +216,8 @@ def build_room(spec):
     w = Body(spec.worldbody)
     _architecture(spec, w, photos)
     _windows(spec, w)
-    _window_items(spec, w)
+    build_window_devices(spec, w)
+    build_luggage(spec, w)
     build_entry(spec, w)
     build_closets(spec, w)
     build_beds(spec, w)
@@ -264,7 +254,7 @@ def build_room(spec):
     # and segmentation output, including legacy chair and appliance details.
     for body in spec.bodies:
         for i, g in enumerate(body.geoms):
-            if not g.name and g.material.startswith(("yr_", "hd_")):
+            if not g.name and g.material.startswith(("yr_", "hd_", "cart_packet_")):
                 g.name = f"{body.name}_{g.material}_{i}"
 
 

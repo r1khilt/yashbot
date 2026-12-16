@@ -275,7 +275,7 @@ def assemble(meta, folder):
         if g["group"] == 1:
             obj["ceiling"] = True
 
-    focus = {"cam_switch": .797, "cam_desk": 1.39, "cam_plants": .34, "cam_cart": 1.46, "cam_lamp": 1.48, "cam_threshold": 1.26, "cam_entry": 2.1,
+    focus = {"cam_switch": .797, "cam_desk": 1.39, "cam_plants": .52, "cam_cart": 1.46, "cam_lamp": 1.48, "cam_threshold": 1.26, "cam_entry": 2.1,
              "cam_interior": 2.1, "cam_wardrobe": 1.01, "cam_purifier": .845, "cam_fan": .64,
              "cam_clamp": 1.16, "cam_bunk": 1.95}
     for name, c in meta["cameras"].items():
@@ -313,6 +313,7 @@ def lighting(on):
     light("Low sun", (-1.9, 4, 2.6), (.3, -.5, .55), 10.5, (1, .615, .308), 1.65, sun=True)
     light("Corridor", (0, -2.97, 2.45), (0, -2, 0), 42, (1, .72, .48), 1.4, .32)
     if on:
+        light("Monitor bar", (-1.646, .05, 1.34), (-1.92, .08, .816), 1.9, (1, .93, .80), .49, .037)
         light("Return wall bounce", (-1.19, -.65, 1.09), (-2.07, -.98, .86), 2.6, (1, .87, .73), 1.05, .73)
         light("Wardrobe bounce", (1.48, -.54, 1.65), (1.45, -1.83, 1.41), 3.2, (1, .88, .74), 1.16, .85)
         light("Ceiling bounce", (0, .1, 2.47), (0, -1.75, 1.40), 10, (1, .82, .68), 2.6, 1.74)

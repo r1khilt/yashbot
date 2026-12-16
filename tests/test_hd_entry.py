@@ -99,3 +99,44 @@ def test_purifier_grounded_next_to_post(model):
     for name in ("backpack", "bunk_power_strip"):
         for i in np.flatnonzero((model.geom_bodyid == model.body(name).id) & (model.geom_contype != 0)):
             assert mujoco.mj_geomDistance(model, d, model.geom("purifier_contact").id, i, 1., None) > 0
+
+
+def test_opposing_mirrors_and_towel_rails(model):
+    d = mujoco.MjData(model)
+    mujoco.mj_forward(model, d)
+    for side, sign in (("loft", -1), ("bunk", 1)):
+        mirror = side + "_mirror_glass"
+        glass = d.geom(mirror).xpos
+        rail = d.geom(side + "_towel_rail").xpos
+        assert 2 < sign*rail[0] < sign*glass[0] < 2.12
+        assert abs(rail[1]-glass[1]) < .005
+        assert rail[2] + .05 < glass[2] - model.geom(mirror).size[2]
+
+
+def test_rolling_cart_and_plant_seating(model):
+    d = mujoco.MjData(model)
+    initial = model.body("cart").pos.copy()
+    mujoco.mj_step(model, d, nstep=1000)
+    np.testing.assert_allclose(d.body("cart").xpos, initial, atol=.001)
+    for i in range(1, 6):
+        plant = "loft_plant_" + str(i)
+        assert model.joint(plant + "_free").type[0] == mujoco.mjtJoint.mjJNT_FREE
+        np.testing.assert_allclose(d.body(plant).xpos, model.body(plant).pos, atol=.001)
+    # A horizontal push at the cart body must translate the caster assembly.
+    d.xfrc_applied[model.body("cart").id, 0] = -11
+    mujoco.mj_step(model, d, nstep=200)
+    assert d.body("cart").xpos[0] < initial[0] - .01
+    assert not d.warning.number.any()
+
+
+def test_window_appliances_and_room_labels(model):
+    d = mujoco.MjData(model)
+    mujoco.mj_forward(model, d)
+    assert all(model.geom(i).name for i in range(model.ngeom))
+    for foot in ("lamp_foot", "tower_foot"):
+        assert d.geom(foot).xpos[2] == pytest.approx(model.geom(foot).size[1])
+    assert d.geom("lamp_shade").xpos[2] > d.geom("tower_casing").xpos[2]
+    for angle in np.linspace(*model.joint("tower_swivel").range, 9):
+        d.joint("tower_swivel").qpos = angle
+        mujoco.mj_forward(model, d)
+        assert model.body("tower_column").id not in model.geom_bodyid[d.contact.geom]

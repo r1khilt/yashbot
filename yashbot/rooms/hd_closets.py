@@ -15,8 +15,8 @@ from .hd_garments import folded_shirt, hang_clothes, hanging_towel
 from .hd_cart import build_cart
 from .hd_entry import ENTRY_RIGHT
 from .hd_toiletries import _Item, _pump
-from .yash_room import ROD_Y, ROD_Z, SHELF_Z, _soft
-from .yash_room_common import (ALCOVE, CLOSET_CLOTHES, CLOSET_Y, CORNER_BAG, LEFT_DRESSER,
+from .yash_room import ROD_Y, ROD_Z, SHELF_Z
+from .yash_room_common import (ALCOVE, CLOSET_CLOTHES, CLOSET_Y, LEFT_DRESSER,
                                RIGHT_DRESSERS, SOFFIT_Z, TOWELS, X0, X1, Y0, Body)
 
 
@@ -133,14 +133,6 @@ def _mirrors(spec, w):
             hanging_towel(spec, w, 2, "gray_cloth", x, -1.104, z, .24)
 
 
-def _cart(spec, w):
-    b = Body(w, "corner_duffel")
-    _soft(spec, b, (1.932, -1.43, 0.21), (0.108, 0.27, 0.21), "yr_black_cloth", e=0.55)
-    _soft(spec, b, (1.956, -1.25, 0.42), (0.07, 0.09, 0.10), "yr_white_cloth", e=0.7, name="duffel_towel")
-    b.box(CORNER_BAG["x0"], 2.04, -1.69, CORNER_BAG["y1"], 0, CORNER_BAG["h"])
-    build_cart(spec, w)
-
-
 def build_closets(spec, w):
     _wardrobe(spec, w, "left", X0, ALCOVE["left"])
     _wardrobe(spec, w, "right", ALCOVE["right"], X1)
@@ -155,4 +147,4 @@ def build_closets(spec, w):
     _dresser_top(spec, w)
     build_storage(spec, w)
     _mirrors(spec, w)
-    _cart(spec, w)
+    build_cart(spec, w)

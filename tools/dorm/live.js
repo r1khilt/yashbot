@@ -193,12 +193,15 @@ function lighting(scene, mats) {
   bounce.position.set(.1, -.39, 1.5);
   const closet = new T.PointLight(0xffeedc, 1, 2.55, 1.5);
   closet.position.set(.86, -.66, 1.63);
-  scene.add(sky, window, hall, bounce, closet);
+  const monitorBar = new T.PointLight(0xffe6c0, .46, 1.2, 1.35);
+  monitorBar.position.set(-1.64,.042,1.295);
+  scene.add(sky, window, hall, bounce, closet, monitorBar);
   return on => {
     sky.intensity = on ? 1.35 : .44;
     ceiling.intensity = on ? 9.8 : 0;
     bounce.intensity = on ? 1.85 : 0;
     closet.intensity = on ? 1.25 : 0;
+    monitorBar.intensity = on ? .46 : 0;
     for (const mat of Object.values(mats)) {
       if (mat.roughness > .35) continue;
       const intensity = mat.name === 'yr_mirror' ? .94 : mat.roughness < .24 ? .66 : .19;
