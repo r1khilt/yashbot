@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Yashbot · Units triple</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#fffdf7;background:#141514;font:15px 'Helvetica Neue',Helvetica,Arial,sans-serif;user-select:none}
+canvas,main,#still{position:fixed;inset:0;width:100%;height:100%}
+canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#still{object-fit:contain}
+[hidden]{display:none!important}
+header,footer{position:fixed;display:flex;align-items:center;justify-content:space-between;left:0;right:0;pointer-events:none;gap:12px;padding:22px 26px}
+header{top:0;background:linear-gradient(#12151191,transparent);padding-bottom:48px}
+footer{bottom:0;background:linear-gradient(transparent,#12151191);padding-top:58px}
+button,a,nav{pointer-events:auto}button,a{font:inherit;color:inherit;cursor:pointer}
+button{appearance:none;border:0;background:none;border-radius:6px;padding:9px 14px;white-space:nowrap;line-height:1.25}
+button:focus-visible,a:focus-visible{outline:2px solid #f3d38a}
+button:hover{background:#ffffff23}button[aria-pressed=true]{background:#fffdf7;color:#141514}
+nav{flex:none;display:flex;gap:2px;background:#141514bf;backdrop-filter:blur(16px);padding:4px;border-radius:10px;box-shadow:inset 0 0 0 1px #fff2;font-size:14px}
+#brand{font-weight:600;font-size:20px;display:flex;align-items:center;gap:11px;letter-spacing:-.5px;text-shadow:0 1px 9px #0007}
+#brand span{font-size:14px;letter-spacing:0;font-weight:400;color:#fffdf7e6;border-left:1px solid #fff7;padding-left:11px}
+#tools{align-items:center}#tools a{padding:8px 12px;font-size:13px;text-decoration:none}
+#hint{position:fixed;bottom:80px;right:26px;font-size:13px;text-shadow:0 1px 8px #000,0 1px 2px #0008;pointer-events:none}
+#views{min-width:0;flex:0 1 auto;overflow-x:auto;scrollbar-width:none}
+#views button{padding:9px 11px}
+#views select{border:0;background:#fff1;border-radius:6px;color:inherit;font:inherit;padding:0 8px;cursor:pointer}
+#views select.active{background:#fffdf7;color:#141514}
+#object{position:fixed;left:26px;bottom:85px;pointer-events:none;background:#141514db;color:#fffdf7;border-radius:7px;padding:9px 13px;font-size:13px}
+@media(max-width:970px){#object{bottom:135px}}
+@media(max-width:970px){footer{flex-direction:column;align-items:stretch}footer nav{align-self:center;max-width:100%}#hint{display:none}header,footer{padding:15px 12px}#brand span{display:none}button{padding:8px 10px}}
+</style>
+<main><canvas hidden></canvas><img id="still" alt="Path-traced view of Yashbot’s dorm" hidden></main>
+<header>
+<div id="brand"><svg width="25" height="25" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 10V3h7m8 0h7v7m0 6v7h-7m-8 0H2v-7M8 8l5 6 5-6m-5 6v6"/></svg>Yashbot <span>Units triple</span></div>
+<nav aria-label="Display"><button id="walk" hidden>Walk</button><button id="stills" aria-pressed="true">Stills</button></nav>
+</header>
+<footer>
+<nav id="views" aria-label="Camera angles"></nav>
+<nav id="tools"><button id="door">Close door</button><button id="lamp">Lights off</button><button id="robot">Show Yashbot</button><a id="open" target="_blank" rel="noopener">Full image ↗</a></nav>
+</footer>
+<div id="hint" role="status">Loading room…</div>
+<output hidden id="object"></output>
+<script type="module">
+const $=s=>document.querySelector(s)
+const still=$('#still'),canvas=$('canvas'),walk=$('#walk'),stills=$('#stills')
+const views={interior:'Room',entry:'Entry',threshold:'Hallway',switch:'Switch',desk:'Desk',plan:'Plan'}
+const details={wardrobe:'Clothes',purifier:'Purifier',fan:'Desk fan',clamp:'Bed fan',bunk:'Bunk',window:'Closets'}
+const params=new URLSearchParams(location.search)
+const initial=params.get('view')
+let first=true,clearLabel
+let manifest={},live=null,view='interior',walking=false,open=true,on=true,robot=false,loading=false
+function show(name){
+  view=name
+  $('#object').hidden=true
+  if(walking) live.camera('cam_'+view)
+  else {
+    still.src='photos/'+name+'.jpg?v='+manifest[name]
+    $('#open').href=manifest[name+'_full']?'photos/'+name+'.png':still.src
+  }
+  for(const b of document.querySelectorAll('#views button'))b.setAttribute('aria-pressed',b.dataset.id===name)
+  const menu=$('#views select')
+  if(menu){menu.value=name in details?name:'';menu.classList.toggle('active',name in details)}
+}
+function mode(isWalk){
+  walking=isWalk
+  still.hidden=walking;canvas.hidden=!walking
+  walk.setAttribute('aria-pressed',walking);stills.setAttribute('aria-pressed',!walking)
+  for(const b of document.querySelectorAll('#tools button')) b.hidden=!walking
+  $('#open').hidden=walking
+  $('#hint').textContent=walking?'Drag to look · WASD to walk · Q/E for height':''
+  $('#views').replaceChildren()
+  for(const [id,label] of Object.entries(views)){
+    if(!walking&&!manifest[id])continue
+    const b=document.createElement('button')
+    b.dataset.id=id;b.textContent=label;b.onclick=()=>show(id);$('#views').append(b)
+  }
+  const menu=document.createElement('select')
+  menu.setAttribute('aria-label','Close-up views')
+  menu.add(new Option('Details',''))
+  menu.options[0].disabled=true
+  for(const [id,label] of Object.entries(details)){
+    if(walking||manifest[id])menu.add(new Option(label,id))
+  }
+  if(menu.length>1)$('#views').append(menu)
+  menu.onchange=()=>show(menu.value)
+  show(walking||manifest[view]?view:Object.keys({...views,...details}).find(k=>manifest[k]))
+}
+walk.onclick=()=>mode(true);stills.onclick=()=>mode(false)
+function controls(){
+  $('#robot').textContent=robot?'Hide Yashbot':'Show Yashbot'
+  $('#door').textContent=open?'Close door':'Open door'
+  $('#lamp').textContent=on?'Lights off':'Lights on'
+}
+$('#robot').onclick=()=>{live.robot(robot=!robot);controls()}
+$('#door').onclick=()=>{live.door(open=!open);controls()}
+$('#lamp').onclick=()=>{live.lights(on=!on);controls()}
+canvas.addEventListener('dormchange',({detail})=>{
+  if('door' in detail)open=detail.door
+  if('lights' in detail)on=detail.lights
+  if(detail.object){
+    const tag=$('#object')
+    tag.textContent=detail.object
+    tag.hidden=false
+    clearTimeout(clearLabel)
+    clearLabel=setTimeout(()=>tag.hidden=true,4200)
+  }
+  controls()
+})
+async function update(){
+  if(loading)return
+  const next=await fetch('manifest.json',{cache:'no-store'}).then(r=>r.json())
+  if(JSON.stringify(next)===JSON.stringify(manifest))return
+  const old=manifest;manifest=next
+  const hasImage=Object.keys({...views,...details}).some(k=>next[k])
+  stills.hidden=!hasImage
+  if(first && Object.hasOwn({...views,...details},initial))view=initial
+  const requested=view
+  if(!walking&&hasImage)mode(false)
+  else if(!walking)$('#tools').hidden=true
+  if(next.live&&next.live!==old.live){
+    loading=true
+    try{
+      const mod=await import('./live.js?v='+next.live)
+      live?.dispose()
+      live=await mod.start(canvas)
+      walk.hidden=false
+      live.lights(on);live.door(open);live.robot(robot)
+      $('#tools').hidden=false
+      if(walking||!hasImage||(first&&params.has('walk'))){
+        view=requested
+        mode(true)
+      }
+      first=false
+    }catch(err){
+      console.error(err)
+      walk.hidden=true
+      if(hasImage)mode(false)
+      $('#hint').textContent='Walk mode could not load. Check WebGL and reload.'
+    }
+    finally{loading=false}
+  }
+}
+update()
+setInterval(()=>update().catch(console.warn),2200)
+</script>
+</html>
