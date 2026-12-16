@@ -1,176 +1,252 @@
-# yashbot
+# YashBot
 
-Our roommate Yash is never here. So we're training a Unitree G1 humanoid to do his
-chores instead. It wears his face and his Brazil jersey, and it lives in a physics sim built
-from our actual room: measured with an iPhone 3D scan, and textured with photos from a walkthrough
-video.
+Our roommate Yash is never home. We gave a Unitree G1 his Brazil jersey and seven chores in a MuJoCo
+replica of our Berkeley dorm.
 
-[Explore the measured HD room](docs/dorm_hd.md) with an interactive Three.js walkthrough, an
-[8K still](media/dorm_hd_8k.jpg) and a [scripted light-switch demo](media/dorm_hd/press_shelf.mp4).
+[Run a demo](#setup) · [Walk through the room](#walk-through-the-room) · [Use Gymnasium](#use-gymnasium) · [Seven chores](#seven-chores) · [18 camera views](docs/dorm_hd.md) · [8K still](media/dorm_hd_8k.jpg)
 
-![hero](media/hero.png)
+[![YashBot in the aisle of our Berkeley triple, with the loft desk on the left and the bunk on the right](media/yashbot_hd.jpg)](docs/dorm_hd.md)
 
-![tour](media/tour.gif)
+The [number on his back](media/yash_skin_back.png) is 0, for the days he's spent in the room.
+
+## Two chores in our dorm
+
+| Turn off the light · 30/30 trials | Move the fridge · 10/10 trials · 4× speed |
+| :---: | :---: |
+| [![The G1 reaches into the middle shelf with its left index finger, presses the switch and withdraws](media/dorm_hd/press_shelf.gif)](media/dorm_hd/press_shelf.mp4) | [![The G1 pulls the fridge out of the closet nook and moves it to the foot of the loft](media/dorm_hd/move_fridge.gif)](media/dorm_hd/move_fridge.mp4) |
+| [Watch in HD](media/dorm_hd/press_shelf.mp4) · [Controller](scripts/press_shelf.py) | [Watch in HD](media/dorm_hd/move_fridge.mp4) · [Controller](scripts/move_fridge.py) |
+
+**The light switch sits at the back of a 22 cm deep shelf.** YashBot raises its hand in the aisle,
+reaches between the toiletries and presses the lower half of the rocker. The demo checks for contact
+with the left index finger, then checks that the finger has let go and the ceiling light is still off.
+
+**Yash moves the mini fridge to the foot of his loft.** Don't ask why. The closet boxes it in on three
+sides, so the robot has to pull first. The fridge and microwave weigh about 31 kg together in the
+simulation. [Grip assist](#grip-assist) lets the G1 hold on while it slides them across the carpet.
+
+Both clips show seed 0 in `yash_room_hd`. The controllers use simulator state and a guided base. These
+runs test scripted behavior in MuJoCo. Policy training and hardware trials are still open.
 
 ## Setup
 
+Use Git and [uv](https://docs.astral.sh/uv/). The commands below use Python 3.12 and a macOS or Linux
+shell.
+
 ```sh
+git clone https://github.com/r1khilt/yashbot.git
+cd yashbot
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -e ".[dev]"   # must be editable (-e): rooms load assets/ from the repo
-.venv/bin/python -m pytest -q        # first run downloads the G1 model (~38 MB, cached in ~/.cache/yashbot)
+uv pip install --python .venv/bin/python -e ".[dev]"
+.venv/bin/python scripts/press_shelf.py --seeds 1
 ```
 
-## Meet Yash 2.0
+The editable install lets the rooms find the repository's assets. The first run downloads the G1 with
+Dex3-1 hands (about 38 MB) into `~/.cache/yashbot`. Set `YASHBOT_CACHE` to use another directory. The
+switch test runs without a display and should print
+`Physical index-finger press and light off in 1/1 episodes`.
 
-| front | back | face |
-|---|---|---|
-| ![](media/yash_skin.png) | ![](media/yash_skin_back.png) | ![](media/yash_skin_face.png) |
+**Choose the HD room explicitly.** Use `--room yash_room_hd` in the CLI or `room="yash_room_hd"` in
+Python. The default remains `yash_room` for existing experiments. The shelf demo and Three.js
+walkthrough select the HD room for you.
 
-The number on the back is 0, for the days he's spent in the room.
-
-The skin (`yashbot/skins/yash.py`) is visual only, and a test checks that the physics is
-bit-identical with and without it. Use `skin=None` for the stock G1.
-
-## Look at it
+### Run MuJoCo
 
 ```sh
-.venv/bin/mjpython scripts/view.py                          # interactive viewer (macOS needs mjpython)
-.venv/bin/mjpython scripts/view.py --task laundry --policy random
-.venv/bin/python scripts/render.py                          # regenerate media/ (add --room <name> for other rooms)
-.venv/bin/python scripts/render_extras.py                   # collision-overlay + moving-parts images
-.venv/bin/python scripts/rollout.py --task close_door --episodes 3 --video out/door.mp4
-.venv/bin/python scripts/move_fridge.py                     # scripted: Yash's daily fridge move (+ media/fridge.*)
+.venv/bin/python scripts/view.py --room yash_room_hd --door-open
 ```
 
-## Train on it
+On macOS the viewer relaunches under `mjpython` automatically. To run an episode without opening a
+window, try the zero-action baseline. Expect the door to stay open through the 400-step time limit.
+
+```sh
+.venv/bin/python scripts/rollout.py --room yash_room_hd --task close_door --policy zero --episodes 1 --seed 0
+```
+
+<details>
+<summary>Reproduce the two demos and record the first episode of each</summary>
+
+```sh
+.venv/bin/python scripts/press_shelf.py --seeds 30 --video out/switch.mp4
+.venv/bin/python scripts/move_fridge.py --room yash_room_hd --seeds 10 --video out/fridge.mp4
+```
+
+These run seeds 0–29 and 0–9 respectively. Omit `--video` and the output path to skip rendering. The
+fridge script also accepts `--task return_fridge` and `--speedup 1` for real-time playback.
+
+</details>
+
+## Walk through the room
+
+The Three.js walkthrough needs Node.js and npm. After [setup](#setup), run these commands from the
+repository root.
+
+```sh
+npm install --prefix out/dorm three@0.170.0
+.venv/bin/python scripts/preview_dorm.py
+python3 -m http.server 8793 --bind 127.0.0.1 --directory out/dorm/site
+```
+
+Open [the room](http://127.0.0.1:8793/?walk=1) in a WebGL 2 browser. Drag to look around, use **WASD**
+to move and **Q / E** to change height. Click the door or light switch to operate it. Click an object
+to inspect its MuJoCo name, part and any joint. Choose **Show Yashbot** to see the G1 for scale.
+
+| [Under the loft](media/dorm_hd/desk.jpg) | [Five separate planters](media/dorm_hd/plants.jpg) |
+| :---: | :---: |
+| ![Desk, monitors and laptop beneath the loft bed](media/dorm_hd/desk.jpg) | ![Close view of the plants and figurine on the desk](media/dorm_hd/plants.jpg) |
+| **[Entry from the window](media/dorm_hd/entry.jpg)** | **[Inside the middle shelf](media/dorm_hd/switch.jpg)** |
+| ![The centered entry between the two open closets](media/dorm_hd/entry.jpg) | ![Toiletries flank the flush outlet and rocker switch on the back wall](media/dorm_hd/switch.jpg) |
+
+To see edits as you work, leave the HTTP server running and start
+`.venv/bin/python scripts/preview_dorm.py --watch` in another terminal. The browser reloads changes at
+the selected camera. Try the [loft desk](http://127.0.0.1:8793/?walk=1&view=desk) or the
+[switch](http://127.0.0.1:8793/?walk=1&view=switch).
+
+| Tool | What you see |
+| --- | --- |
+| [MuJoCo](scripts/view.py) | Live physics, contacts and joint motion. Add `--task close_door` to watch an episode. The demo videos use MuJoCo's RGB cameras. |
+| [Three.js](tools/dorm/) | An interactive snapshot for exploring the room. You can fly through furniture and operate the door and light locally. |
+| [Blender Cycles](docs/dorm_hd.md#render-a-frame-or-edit-it-in-blender) | A path-traced pose exported from MuJoCo. Use this for the cover image, [8K room still](media/dorm_hd_8k.jpg) or an editable, packed `.blend` file. |
+
+## Use Gymnasium
+
+Importing `yashbot` registers all seven environments. This example runs a seeded random policy for one
+episode and tracks whether it ever met the goal.
 
 ```python
 import gymnasium as gym
-import yashbot  # registers the envs
+import yashbot
 
-env = gym.make("YashBot-LightsOff-v0", render_mode="rgb_array")   # options: base_mode="free",
-                                                                  # room="yash_room_hd" | "yash_room_scan" | "units_triple",
-                                                                  # skin=None
-obs, info = env.reset(seed=0)
-obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
-info["is_success"]
+with gym.make("YashBot-LightsOff-v0", room="yash_room_hd") as env:
+    obs, info = env.reset(seed=0)
+    env.action_space.seed(0)
+    ever_succeeded = info["is_success"]
+
+    while True:
+        action = env.action_space.sample()
+        obs, reward, terminated, truncated, info = env.step(action)
+        ever_succeeded |= info["is_success"]
+        if terminated or truncated:
+            break
+
+    print("Ever succeeded", ever_succeeded)
+    print("Still successful at the end", info["is_success"])
 ```
 
-| env id | chore | success when |
-|---|---|---|
-| `YashBot-LightsOff-v0` | turn off the ceiling light at the wall switch | switch is off |
-| `YashBot-CloseDoor-v0` | close the door he left open | door < 5° |
-| `YashBot-CloseFridge-v0` | close the mini fridge he left open | fridge door < 5° |
-| `YashBot-Laundry-v0` | 3 pieces of laundry off the floor and into the hamper | all 3 in the hamper |
-| `YashBot-Trash-v0` | trash bag off the floor and into the bin | bag in the bin |
-| `YashBot-MoveFridge-v0` | **Yash's daily ritual**: drag the mini fridge out of the closet to the foot of his loft (don't ask why) | within 8 cm / 10° of his spot |
-| `YashBot-ReturnFridge-v0` | put it back in the closet nook | within 4 cm / 5° of home |
+`obs` is a flat `float32` vector with base pose, gravity, velocities, controlled joint positions and
+velocities, palm positions and task features. For camera frames, pass `render_mode="rgb_array"` to
+`gym.make` and call `env.render()` after reset or a step. The observation stays a state vector.
 
-Control runs at 50 Hz and actions are in [-1, 1]. Joint actions are position targets: 0 is the
-stand pose and ±1 is the joint limit. Rewards are dense (reach + progress) plus a success bonus
-every step the chore stays done. `info` has `is_success` and every reward term.
+### Seven chores
 
-**Base modes**
-- `holonomic` (default, 36-dim action): the pelvis is welded to a mocap "hover base". The action
-  is `[vx, vy, yaw_rate, crouch, lean]` followed by 31 joint targets: waist (3), arms (7 + 7) and
-  Dex3 hands (7 + 7). The legs follow a closed-form IK, so the feet stay planted when it crouches.
-  Use this to learn the chores without first solving walking.
-- `free` (43-dim action): full floating base with all 43 actuators, and the episode ends when the
-  robot falls. This is the real-robot setting.
+The last column gives the observation length for `holonomic` / `free` mode. At **50 Hz**, 250 steps
+take five simulated seconds.
 
-**The fridge chores.** The fridge (31 kg with the microwave) is a real sliding body, sitting on
-furniture sliders (friction 0.25). It's wedged into its nook, so the only way out is pulling it
-from the front. The G1's finger motors are far too weak for that, so `move_fridge` turns on a
-**grip assist** by default: a closed hand within 3 cm of one of the fridge's handholds locks onto
-it until the hand opens. This is a sim shortcut, not real physics. A scripted demo moves it 10/10
-times (`scripts/move_fridge.py`):
+| Gymnasium ID | CLI task | Success condition | Steps | State |
+| --- | --- | --- | ---: | ---: |
+| `YashBot-LightsOff-v0` | `lights_off` | Rocker angle below 0° | 250 | 91 / 113 |
+| `YashBot-CloseDoor-v0` | `close_door` | Entry door below 5° | 400 | 91 / 113 |
+| `YashBot-CloseFridge-v0` | `close_fridge` | Fridge door below 5° | 300 | 91 / 113 |
+| `YashBot-Laundry-v0` | `laundry` | All three pieces in the hamper | 1,500 | 114 / 136 |
+| `YashBot-Trash-v0` | `trash` | Bag in the bin | 750 | 94 / 116 |
+| `YashBot-MoveFridge-v0` | `move_fridge` | At the foot of the loft, within 8 cm and 10° for 0.5 s | 3,000 | 107 / 129 |
+| `YashBot-ReturnFridge-v0` | `return_fridge` | Back in the nook, within 4 cm and 5° for 0.5 s | 3,000 | 107 / 129 |
 
-![fridge](media/fridge.gif)
+**Success can be lost.** `info["is_success"]` describes the current step. If the door swings open
+again, the bonus stops. Episodes continue until the time limit or a failure, such as tipping the fridge
+past 15° on either relocation task.
 
-Both fridge chores are skipped in `units_triple`, where the fridge already sits at the loft.
+The `reward_*` keys in `info` break down the total into reach, progress and a bonus for each successful
+step. Fridge relocation adds an alignment reward and a tilt penalty.
 
-Holonomic mode can still reach the floor (crouch + lean + reach, scripted in `tests/`):
+### Control and balance
 
-![crouch](media/crouch_reach.png)
+Each action is in `[-1, 1]`. For joint targets, zero means the standing pose and the endpoints map to
+the lower and upper joint limits.
 
-Observations: base pose and velocity, joint positions and velocities, both palm positions in
-the base frame, and task features (target minus palm, door/switch state, object minus
-container). The exact layout is documented at the top of `yashbot/env.py`.
+| `base_mode` | Actions | Who handles balance? |
+| --- | ---: | --- |
+| `"holonomic"` (default) | 36 | The simulator guides the pelvis. Command forward and lateral speed, yaw rate, crouch and lean, then 31 waist, arm and hand targets. Inverse kinematics moves the legs for [low reaches](media/crouch_reach.png). |
+| `"free"` | 43 | The policy controls all joints, including 12 leg targets, on a floating base. A pelvis height below 35 cm ends the episode. |
 
-## The rooms
+### Grip assist
 
-### `yash_room_hd` with the centered entry and rebuilt furniture
+With `grip_assist=True`, closing a hand within 3 cm of a fridge grip site creates a temporary weld.
+Opening the hand releases it. This bypasses the finger strength needed to pull the load. Gymnasium
+enables it by default only for `move_fridge`. The [fridge script](scripts/move_fridge.py) enables it in
+both directions. Pass `grip_assist=False` to `gym.make` to test an unassisted grasp.
 
-[![HD room from the doorway](media/dorm_hd/interior.jpg)](docs/dorm_hd.md)
+## How we built the room
 
-Use `room="yash_room_hd"` with any of the seven chores. The door opens clockwise to the
-right. The working light switch and outlet sit flush against the back of the left shelf.
-[See the cameras, object motion, measurements and rendering commands.](docs/dorm_hd.md)
+The iPhone scan gave us a **4.24 × 4.145 m** footprint and a **2.87 m** ceiling. We used the
+walkthrough for furniture placement, clothing, graphics and surface colors, and brought the beds and
+chairs over from EECS Time. The centered door swings clockwise to the right as you enter. At full swing
+it's parallel to the open shelf on the left. Both closets have a
+[mirror and towel rail](media/dorm_hd/mirror.jpg) beside them.
 
-### `yash_room` (default): our actual room, rebuilt clean
+The HD room alone has **393 named bodies**, **1,568 visible parts** and **52 joints**. Of those joints,
+25 are free, 14 slide and 13 hinge.
 
-![views](media/views.png)
+- **Movable** — The five pots move independently. The chairs and three-tier cart roll. Doors swing,
+  drawers and windows slide, fans pivot and the light switch rocks.
+- **Fixed or grouped** — The cart carries its accessories as a group. Hanging clothes, bedding, shoes,
+  the purifier and most shelf items stay in place. The three laundry pieces in the task are rigid
+  bodies.
+- **Estimated** — The video can't tell us exact masses, friction, joint damping or hidden geometry. The
+  simulation omits cloth deformation, airflow and electrical circuits.
 
-Clean geometry for every piece of our room, each at the size and position the iPhone scan
-measured (4.24 × 4.15 m, 2.87 m ceiling), with photo textures taken from our walkthrough video:
-- **Furniture:** the bunk and loft (with ladders), the loft desk, the window desk, the dressers,
-  both closet runs, the open shelving and the green door in its alcove.
-- **Our stuff, from the video:** the clothes in both closets, the shelf contents, the bedding, the
-  dual monitors and laptop, the Artemis poster, the Cal and Berkeley Engineering pennants, the
-  fridge, the microwave and the carpet.
-- **Moving parts:** the door, fridge door and light switch move, and the chairs roll. The hamper,
-  blue bin, laundry and trash bag are real bodies.
-- **Lights:** flipping the switch really darkens the room.
+[See all 18 views, measurements and source notes](docs/dorm_hd.md) · [Inspect the floor plan](media/dorm_hd/plan.jpg) · [Compare the scan](media/yash_room_scan_views.png)
 
-![lights](media/lights.png)
+### Choose a room
 
-![collision](media/yash_room_proxies.png)
+| `room` | Use it for | Tasks |
+| --- | --- | ---: |
+| [`yash_room_hd`](yashbot/rooms/yash_room_hd.py) | The measured rebuild shown above, including the recessed shelf reach | 7 |
+| [`yash_room`](media/views.png) (default) | The earlier photo-textured room. [Tour](media/tour.gif) · [Lighting](media/lights.png) · [Collision shapes](media/yash_room_proxies.png) | 7 |
+| [`yash_room_scan`](media/yash_room_scan_views.png) | The textured iPhone mesh with [simplified collision shapes](media/yash_room_scan_proxies.png) | 7 |
+| [`units_triple`](media/units_triple_views.png) | A parametric Berkeley Housing triple. The fridge starts by the loft, so both relocation tasks are unavailable. | 5 |
 
-- **Shared numbers:** all measurements live in `yashbot/rooms/yash_room_common.py`, which both
-  versions of our room use.
-- **Textures:** `tools/extract_textures.py` re-extracts them from the video into
-  `assets/yash_room_photos/`. It skips every frame with a person in it.
+<details>
+<summary>Robot appearance and original room data</summary>
 
-### `yash_room_scan`: the raw iPhone scan
+| [Front](media/yash_skin.png) | [Back](media/yash_skin_back.png) | [Face](media/yash_skin_face.png) |
+| :---: | :---: | :---: |
+| ![G1 wearing the Brazil jersey](media/yash_skin.png) | ![Yash and number 0 on the back](media/yash_skin_back.png) | ![YashBot head and hair](media/yash_skin_face.png) |
 
-![scan](media/yash_room_scan_views.png)
+Pass `skin=None` to use the stock G1. [The skin test](tests/test_skin.py) checks that the visual
+changes leave the physics unchanged.
 
-The same room, drawn straight from the scan (`tools/import_scan.py` → `assets/yash_room/`),
-with invisible collision boxes fitted to it. It has more real clutter, but it's jagged and has
-holes. Use `room="yash_room_scan"`.
+The repository includes the assets needed to run the rooms. To rebuild the scan or extract textures,
+download the
+[original iPhone capture and walkthrough](https://github.com/r1khilt/yashbot/releases/tag/room-data-v1)
+with the GitHub CLI.
 
-The raw scan and walkthrough video are too big for git, so they're attached to a release:
 ```sh
 gh release download room-data-v1 --repo r1khilt/yashbot --dir refs/room
 ```
 
-### `units_triple`: the hand-modeled Units 1–3 triple
+See [scan import](tools/import_scan.py), [walkthrough texture extraction](tools/extract_textures.py)
+and [HD floor finishes](tools/scan_finishes.py).
 
-![units triple](media/units_triple_views.png)
+</details>
 
-A parametric model of the Berkeley Housing spec room, 4.19 × 4.01 × 2.72 m. Dimensions are in
-`yashbot/spec.py`. Use `room="units_triple"`, or `--room units_triple` on any script.
+## Development
 
-## Layout
+| To change | Start here |
+| --- | --- |
+| Observations, stepping or controls | [Gymnasium environment](yashbot/env.py) · [Robot and actuator order](yashbot/robot.py) |
+| Resets, rewards or success conditions | [Task definitions](yashbot/tasks.py) · [Environment registration](yashbot/__init__.py) |
+| Furniture or room layout | [Room interface](yashbot/rooms/__init__.py) · [HD assembly](yashbot/rooms/yash_room_hd.py) · [Shared measurements](yashbot/rooms/yash_room_common.py) |
+| Cameras, previews or renders | [Scene assembly](yashbot/scene.py) · [Snapshot export](scripts/export_dorm.py) · [Web viewer](scripts/preview_dorm.py) · [Cycles renderer](tools/render_dorm.py) |
 
-```
-yashbot/rooms/     one module per room; __init__.py documents the room interface (LAYOUT etc.)
-  yash_room_hd.py   measured HD room, with hd_*.py and assets/dorm_hd/
-  yash_room.py     our room, clean geometry + video photo textures (assets/yash_room_photos/)
-  yash_room_scan.py  our room as the raw scan (assets/yash_room/, built by tools/import_scan.py)
-  yash_room_common.py  shared measurements, LAYOUT and moving parts for both
-  units_triple.py  hand-modeled room; its docstring is the CONTRACT (joint/site/camera names)
-yashbot/spec.py    units_triple dimensions + ROOM(y-up) -> MuJoCo(z-up) frame transform
-yashbot/skins/     the Yash skin (assets/yash/)
-yashbot/robot.py   fetches Unitree G1 + Dex3 hands from MuJoCo Menagerie (pinned commit)
-yashbot/scene.py   room + robot + skin + base mode -> MjModel
-yashbot/tasks.py   the chores: reset / observe / reward / success
-yashbot/env.py     Gymnasium env
-yashbot/viz.py     render helpers
-scripts/           view.py, render.py, rollout.py
+Check [STATUS.md](STATUS.md) for ownership before editing shared files. Run the suite from the
+repository root.
+
+```sh
+.venv/bin/python -m pytest -q
 ```
 
-## Credits
-
-The Unitree G1 model is from [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie)
-(BSD-3-Clause, © Unitree Robotics). It's downloaded at runtime, not vendored.
+The G1 and Dex3-1 hands come from
+[MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/526cc497b73413ecd990200b926be9357c6e6b26/unitree_g1)
+(BSD-3-Clause, © Unitree Robotics). See
+[room sources and credits](docs/dorm_hd.md#measurements-and-source-material) for EECS Time geometry,
+finishes and photography.

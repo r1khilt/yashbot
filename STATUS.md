@@ -4,13 +4,13 @@ This is a shared coordination file for everyone working on this repo, humans and
 sessions alike. **Read it before you start; update it when you claim, finish, or block on
 something.**
 
-_Last updated: 2026-12-16 by Rikhil's Codex (measured HD dorm)._
+_Last updated: 2026-12-16 by Rikhil's Codex (README and HD demos)._
 
 ## Ownership
 
 | Area | Files | Owner | Status |
 |---|---|---|---|
-| Repository guide | `README.md` and supporting images in `media/` | Rikhil's Codex | In progress |
+| Repository guide | `README.md` and supporting media in `media/` | Rikhil's Codex | Done, see [HD demos](README.md#two-chores-in-our-dorm) |
 | Measured HD dorm | New HD room, EECS Time assets, render/export tools and tests, room registration, HD guide and previews | Rikhil's Codex | Done, see [HD guide](docs/dorm_hd.md) |
 | Scene / robot / infra | `yashbot/scene.py`, `yashbot/robot.py`, `pyproject.toml`, `README.md`, `STATUS.md` | Rikhil's Claude | done |
 | Room model | `yashbot/rooms/units_triple.py`, constants in `yashbot/spec.py` | Rikhil's Claude (room agent) | ✅ done: full room, movable chairs, light switch really darkens the room |
