@@ -53,6 +53,26 @@ def test_mass_and_inertia_unchanged(plain, skinned):
     np.testing.assert_array_equal(skinned.body_iquat, plain.body_iquat)
 
 
+def test_slides_follow_ankles_and_meet_the_stock_contact_plane():
+    m = build("yash")
+    for side in ("left", "right"):
+        ankle = m.body(f"{side}_ankle_roll_link").id
+        shoe = m.geom(f"yash_slide_{side}").id
+        assert m.geom_bodyid[shoe] == ankle
+        assert m.geom_group[shoe] == 2 and not (m.geom_contype[shoe] or m.geom_conaffinity[shoe])
+        # MuJoCo recenters mesh coordinates at compile time. Recover ankle-local vertices.
+        mesh = m.geom_dataid[shoe]
+        first = m.mesh_vertadr[mesh]
+        rot = np.empty(9)
+        mujoco.mju_quat2Mat(rot, m.geom_quat[shoe])
+        vertices = m.mesh_vert[first:first+m.mesh_vertnum[mesh]] @ rot.reshape(3, 3).T + m.geom_pos[shoe]
+        pads = (m.geom_bodyid == ankle) & (m.geom_type == mujoco.mjtGeom.mjGEOM_SPHERE)
+        floor = m.geom_pos[pads, 2] - m.geom_size[pads, 0]
+        assert len(floor) == 4
+        np.testing.assert_allclose(vertices[:, 2].min(), floor, atol=1e-6)
+        assert vertices[:, 0].min() < -.065 and vertices[:, 0].max() > .142
+
+
 def test_trajectory_and_contacts_unchanged(plain, skinned):
     q0, c0 = rollout(plain)
     q1, c1 = rollout(skinned)

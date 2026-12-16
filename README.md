@@ -8,6 +8,7 @@ replica of our Berkeley dorm.
 [![YashBot in the aisle of our Berkeley triple, with the loft desk on the left and the bunk on the right](media/yashbot_hd.jpg)](docs/dorm_hd.md)
 
 The [number on his back](media/yash_skin_back.png) is 0, for the days he's spent in the room.
+We even gave him his [fake Yeezy slides](media/dorm_hd/slides.jpg).
 
 ## Two chores in our dorm
 
@@ -98,8 +99,9 @@ to inspect its MuJoCo name, part and any joint. Choose **Show Yashbot** to see t
 
 To see edits as you work, leave the HTTP server running and start
 `.venv/bin/python scripts/preview_dorm.py --watch` in another terminal. The browser reloads changes at
-the selected camera. Try the [loft desk](http://127.0.0.1:8793/?walk=1&view=desk) or the
-[switch](http://127.0.0.1:8793/?walk=1&view=switch).
+the selected camera. Try the [loft desk](http://127.0.0.1:8793/?walk=1&view=desk),
+[switch](http://127.0.0.1:8793/?walk=1&view=switch) or
+[G1 slides](http://127.0.0.1:8793/?walk=1&view=slides).
 
 | Tool | What you see |
 | --- | --- |
@@ -211,6 +213,12 @@ The HD room alone has **393 named bodies**, **1,568 visible parts** and **52 joi
 | [Front](media/yash_skin.png) | [Back](media/yash_skin_back.png) | [Face](media/yash_skin_face.png) |
 | :---: | :---: | :---: |
 | ![G1 wearing the Brazil jersey](media/yash_skin.png) | ![Yash and number 0 on the back](media/yash_skin_back.png) | ![YashBot head and hair](media/yash_skin_face.png) |
+
+![YashBot wearing pale yellow-green foam slides in the dorm](media/dorm_hd/slides.jpg)
+
+The [slides](yashbot/skins/slides.py) follow the pale pair beside the dresser at 0:11 in the
+walkthrough. Each moves with its ankle. We estimated the tread, which the video doesn't show.
+The G1 keeps its original floor contacts and friction.
 
 Pass `skin=None` to use the stock G1. [The skin test](tests/test_skin.py) checks that the visual
 changes leave the physics unchanged.

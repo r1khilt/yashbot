@@ -1,10 +1,10 @@
-"""Yash skin for the Unitree G1: his face, his hair, and his yellow BRAZIL football jersey.
+"""Yash skin for the Unitree G1: his face, hair, yellow BRAZIL jersey and foam slides.
 
 Purely visual. New geoms are contype=0, conaffinity=0, group 2 and massless; the recolors only
 give existing visual geoms a new material. Masses, inertias, contacts and trajectories stay
 identical to the plain G1 (tests/test_skin.py checks this).
 
-Positions are in the torso_link frame (x forward, y to the robot's left, z up). The G1's head is a
+Upper-body positions are in the torso_link frame (x forward, y left, z up). The G1's head is a
 mesh on torso_link, so the face, hair and collar all hang off that one body.
 
 The textures in assets/yash/ are generated once from the reference selfie:
@@ -16,6 +16,8 @@ from pathlib import Path
 import mujoco
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+
+from .slides import FOAM, slide_mesh
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets" / "yash"
 
@@ -124,6 +126,18 @@ def _rgba(c):
 
 def apply(spec):
     torso = spec.body("torso_link")
+    spec.add_material(name="yash_slide_foam", rgba=_rgba(FOAM), specular=.08, shininess=.18)
+    sole, triangles = slide_mesh()
+    for side, sign in (("left", 1), ("right", -1)):
+        ankle = spec.body(f"{side}_ankle_roll_link")
+        # Seat the black foot shell inside the foam. Only the visual STL is shortened
+        # vertically. The ankle joint and four contact spheres stay at their stock poses.
+        for geom in ankle.geoms:
+            if geom.group == 2 and geom.meshname == ankle.name:
+                spec.mesh(geom.meshname).scale = [1, 1, .65]
+                geom.pos = [0, 0, .0095]
+        _add_mesh_geom(spec, ankle, f"yash_slide_{side}", sole * [1, sign, 1],
+                       triangles[:, ::sign], "yash_slide_foam")
 
     # Jersey: torso shell, the shoulders (as short sleeves), and the UNITREE lettering, which the
     # decals then cover. (Not spec.delete: in MuJoCo 4.1 that segfaults with the yash_room scan.)

@@ -82,6 +82,8 @@ def build(three, rebuild, photos):
             dest.with_suffix(".tmp").replace(dest.with_suffix(".png"))
     manifest = {p.stem: p.stat().st_mtime for p in (SITE / "photos").glob("*.jpg")}
     manifest.update({p.stem+"_full": True for p in (SITE / "photos").glob("*.png")})
+    cameras = json.loads((FRAME / "scene.json").read_text())["cameras"]
+    manifest["liveViews"] = [name.removeprefix("cam_") for name in cameras]
     shutil.copy(UI / "live.js", SITE)
     manifest["live"] = max(p.stat().st_mtime for p in (*UI.glob("*.js"), FRAME / "geometry.bin"))
     temp = SITE / "manifest.tmp"
@@ -99,7 +101,8 @@ if __name__ == "__main__":
         p.error("Install the viewer dependency with npm install --prefix out/dorm three@0.170.0")
     old = [None] * 3
     while True:
-        scene = [*ROOT.glob("yashbot/rooms/*.py"), *ROOT.glob("assets/dorm_hd/**/*"), ROOT / "scripts/export_dorm.py"]
+        scene = [*ROOT.glob("yashbot/rooms/*.py"), *ROOT.glob("yashbot/skins/**/*.py"),
+                 *ROOT.glob("assets/dorm_hd/**/*"), ROOT / "scripts/export_dorm.py"]
         current = [max((p.stat().st_mtime for p in files), default=0)
                    for files in (scene, UI.glob("*"), STILLS.glob("cam_*.png"))]
         if current != old:

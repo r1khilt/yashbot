@@ -130,6 +130,9 @@ def surface(name, desc, folder, on):
         bump(color, .003, .9)
         inputs["Sheen Weight"].default_value = .18
         inputs["Roughness"].default_value = .98
+    elif name == "yash_slide_foam":
+        bump(noise(1500, -250), .00023, .48)
+        inputs["Roughness"].default_value = .78
     elif name in ("hd_ganesha_brass", "hd_study_metal", "yr_mirror", "yr_brass", "yr_brushed", "yr_chrome", "yr_alu", "metal", "yr_laptop", "yr_closer"):
         inputs["Metallic"].default_value = .94
         inputs["Roughness"].default_value = {"yr_mirror": .014, "yr_chrome": .18}.get(name, .3)
@@ -277,7 +280,7 @@ def assemble(meta, folder):
 
     focus = {"cam_switch": .797, "cam_desk": 1.39, "cam_plants": .52, "cam_cart": 1.46, "cam_lamp": 1.48, "cam_threshold": 1.26, "cam_entry": 2.1,
              "cam_interior": 2.1, "cam_wardrobe": 1.01, "cam_purifier": .845, "cam_fan": .64,
-             "cam_clamp": 1.16, "cam_bunk": 1.95}
+             "cam_clamp": 1.16, "cam_bunk": 1.95, "cam_slides": .62}
     for name, c in meta["cameras"].items():
         cam = bpy.data.cameras.new(name)
         cam.clip_start = .014

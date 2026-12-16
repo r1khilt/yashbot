@@ -44,7 +44,7 @@ nav{flex:none;display:flex;gap:2px;background:#141514bf;backdrop-filter:blur(16p
 const $=s=>document.querySelector(s)
 const still=$('#still'),canvas=$('canvas'),walk=$('#walk'),stills=$('#stills')
 const views={interior:'Room',entry:'Entry',threshold:'Hallway',switch:'Switch',desk:'Desk',plan:'Plan'}
-const details={plants:'Plants',wardrobe:'Clothes',cart:'Cart & basket',hamper:'Hamper',mirror:'Mirror',lamp:'Lamp & tower',tower:'Tower fan',purifier:'Purifier',fan:'Desk fan',clamp:'Bed fan',bunk:'Bunk',window:'Closets'}
+const details={slides:'G1 slides',plants:'Plants',wardrobe:'Clothes',cart:'Cart & basket',hamper:'Hamper',mirror:'Mirror',lamp:'Lamp & tower',tower:'Tower fan',purifier:'Purifier',fan:'Desk fan',clamp:'Bed fan',bunk:'Bunk',window:'Closets'}
 const params=new URLSearchParams(location.search)
 const initial=params.get('view')
 let first=true,clearLabel
@@ -52,7 +52,14 @@ let manifest={},live=null,view='interior',walking=false,open=true,on=true,robot=
 function show(name){
   view=name
   $('#object').hidden=true
-  if(walking) live.camera('cam_'+view)
+  if(walking){
+    if(view==='slides'&&!robot){
+      robot=true
+      live.robot(robot)
+      controls()
+    }
+    live.camera('cam_'+view)
+  }
   else {
     still.src='photos/'+name+'.jpg?v='+manifest[name]
     $('#open').href=manifest[name+'_full']?'photos/'+name+'.png':still.src
@@ -69,8 +76,9 @@ function mode(isWalk){
   $('#open').hidden=walking
   $('#hint').textContent=walking?'Drag to look · WASD to walk · Q/E for height':''
   $('#views').replaceChildren()
+  const available=id=>walking ? manifest.liveViews.includes(id) : manifest[id]
   for(const [id,label] of Object.entries(views)){
-    if(!walking&&!manifest[id])continue
+    if(!available(id))continue
     const b=document.createElement('button')
     b.dataset.id=id;b.textContent=label;b.onclick=()=>show(id);$('#views').append(b)
   }
@@ -79,11 +87,11 @@ function mode(isWalk){
   menu.add(new Option('Details',''))
   menu.options[0].disabled=true
   for(const [id,label] of Object.entries(details)){
-    if(walking||manifest[id])menu.add(new Option(label,id))
+    if(available(id))menu.add(new Option(label,id))
   }
   if(menu.length>1)$('#views').append(menu)
   menu.onchange=()=>show(menu.value)
-  show(walking||manifest[view]?view:Object.keys({...views,...details}).find(k=>manifest[k]))
+  show(available(view)?view:Object.keys({...views,...details}).find(available))
 }
 walk.onclick=()=>mode(true);stills.onclick=()=>mode(false)
 function controls(){

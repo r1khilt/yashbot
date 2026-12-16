@@ -90,6 +90,40 @@ function fabricFinish(mat, yarn) {
   };
 }
 
+// The screen-space pass can't see the underside of the tread. Approximate the
+// occlusion on the carpet in ankle coordinates and fade it out as a foot lifts.
+function slideContact(floor, feet) {
+  const shown = {value:false};
+  if (!floor || feet.length !== 2) return shown;
+  const transforms = feet.map(foot => {
+    foot.updateMatrixWorld();
+    return foot.matrixWorld.clone().invert();
+  });
+  const finish = floor.onBeforeCompile;
+  floor.onBeforeCompile = shader => {
+    finish(shader);
+    shader.uniforms.toAnkle = {value:transforms};
+    shader.uniforms.slidesShown = shown;
+    shader.fragmentShader = 'uniform mat4 toAnkle[2]; uniform bool slidesShown;\n' +
+      shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        if (slidesShown) {
+          for (int i=0; i<2; i++) {
+            vec3 p = (toAnkle[i] * vec4(fiberPosition, 1.)).xyz;
+            float radius = mix(.046, .053, smoothstep(-.03, .09, p.x));
+            p.x -= clamp(p.x, -.035, .110);
+            float edge = length(p.xy) - radius;
+            float gap = abs(p.z + .035);
+            float cover = .57 * (1. - smoothstep(-.012, .012, edge)) +
+                          .36 * (1. - smoothstep(-.015, .056, edge));
+            diffuseColor.rgb *= 1. - cover * (1. - smoothstep(.002, .040, gap));
+          }
+        }
+      `);
+  };
+  return shown;
+}
+
 async function materials(data, renderer, yarn) {
   const loader = new T.TextureLoader();
   const maps = new Map();
@@ -107,6 +141,7 @@ async function materials(data, renderer, yarn) {
       side: T.DoubleSide,
     });
     if (fabric) fabricFinish(mat, yarn);
+    if (name === 'yash_slide_foam') mat.roughness = .78;
     if (surface.texture) {
       const key = surface.texture+'@'+surface.repeat;
       if (!maps.has(key)) maps.set(key, loader.loadAsync('/frame/'+surface.texture));
@@ -288,6 +323,8 @@ export async function start(canvas) {
     }
     if (part.group === 1) roof.push(mesh);
   }
+  const feet = data.parts.filter(p => p.material === 'yash_slide_foam').map(p => bodies[p.body]);
+  const slidesShown = slideContact(mats.hd_floor, feet);
   const setLights = lighting(scene, mats);
   const leaf = bodies.find(b => b.name === 'door');
   const paddle = bodies.find(b => b.name === 'light_switch_body');
@@ -300,12 +337,17 @@ export async function start(canvas) {
   const plan = new T.OrthographicCamera(-3, 3, 3, -3, .01, 25);
   const contact = contactPass(renderer, eye, scene);
   let camera, pitch, yaw, dirty = true;
+  function updateLens() {
+    // Keep both feet in frame in a narrow preview pane.
+    eye.zoom = eye.name === 'cam_slides' ? Math.min(1, eye.aspect / 1.48) : 1;
+    eye.updateProjectionMatrix();
+  }
   function resize() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
     const ratio = Math.min(window.devicePixelRatio || 1, 1.75, Math.sqrt(2600000/(w*h)));
     renderer.setDrawingBufferSize(w, h, ratio);
     eye.aspect = w/h;
-    eye.updateProjectionMatrix();
+    updateLens();
     const half = data.cameras.cam_plan.fovy*.52/Math.min(1, eye.aspect);
     plan.top = half; plan.right = half*eye.aspect;
     plan.bottom = -half; plan.left = -plan.right;
@@ -318,15 +360,18 @@ export async function start(canvas) {
     camera.position.fromArray(view.pos);
     camera.quaternion.setFromRotationMatrix(new T.Matrix4().set(
       ...view.rot[0], 0, ...view.rot[1], 0, ...view.rot[2], 0, 0, 0, 0, 1));
-    if (view.ortho) plan.zoom = 1;
-    else {
+    if (view.ortho) {
+      plan.zoom = 1;
+      plan.updateProjectionMatrix();
+    } else {
+      eye.name = name;
       eye.fov = view.fovy;
+      updateLens();
       const dir = eye.getWorldDirection(new T.Vector3());
       yaw = Math.atan2(-dir.x, dir.y);
       pitch = Math.asin(dir.z);
     }
     for (const obj of roof) obj.visible = !view.ortho;
-    camera.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate = dirty = true;
   }
   function announce(detail) {
@@ -345,6 +390,7 @@ export async function start(canvas) {
   }
   function robot(value) {
     for (const body of bots) body.visible = value;
+    slidesShown.value = value;
     announce({robot:value});
   }
 

@@ -4,13 +4,13 @@ This is a shared coordination file for everyone working on this repo, humans and
 sessions alike. **Read it before you start; update it when you claim, finish, or block on
 something.**
 
-_Last updated: 2026-12-16 by Rikhil's Codex (README and HD demos)._
+_Last updated: 2026-12-16 by Rikhil's Codex (Yash's slides)._
 
 ## Ownership
 
 | Area | Files | Owner | Status |
 |---|---|---|---|
-| Yash's foam slides | `yashbot/skins/`, skin tests, dorm preview and export, render materials and README media | Rikhil's Codex | In progress |
+| Yash's foam slides | `yashbot/skins/`, skin tests, dorm preview and export, render materials and README media | Rikhil's Codex | Done, see [G1 slides](media/dorm_hd/slides.jpg) |
 | Repository guide | `README.md` and supporting media in `media/` | Rikhil's Codex | Done, see [HD demos](README.md#two-chores-in-our-dorm) |
 | Measured HD dorm | New HD room, EECS Time assets, render/export tools and tests, room registration, HD guide and previews | Rikhil's Codex | Done, see [HD guide](docs/dorm_hd.md) |
 | Scene / robot / infra | `yashbot/scene.py`, `yashbot/robot.py`, `pyproject.toml`, `README.md`, `STATUS.md` | Rikhil's Claude | done |
@@ -27,7 +27,7 @@ _Last updated: 2026-12-16 by Rikhil's Codex (README and HD demos)._
 
 The default is still `yash_room`. Select `yash_room_hd` for the iPhone scan measurements,
 EECS Time furniture, centered door, flush shelf switch and the two mirrors. The full suite
-passed with 194 tests and 8 skips. The scripted G1 reached and released the new switch in
+passed with 196 tests and 8 skips. The scripted G1 reached and released the new switch in
 30/30 trials. See [the demo](media/dorm_hd/press_shelf.mp4). Policy training remains open.
 
 ## Rules

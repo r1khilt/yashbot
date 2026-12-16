@@ -9,6 +9,21 @@ from PIL import Image
 
 from yashbot import viz
 from yashbot.scene import build_model
+from yashbot.spec import look_at_quat
+
+
+def _slide_camera(data, feet):
+    """Low front-left view in the stance frame, keeping the horizon level."""
+    center = data.xpos[feet].mean(axis=0)
+    forward = data.xmat[feet].reshape(2, 3, 3)[:, :, 0].mean(axis=0)
+    yaw = np.arctan2(forward[1], forward[0])
+    c, s = np.cos(yaw), np.sin(yaw)
+    stance = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    eye = center + stance @ [.54, .39, .235]
+    target = center + stance @ [.04, .004, .017]
+    rot = np.empty(9)
+    mujoco.mju_quat2Mat(rot, look_at_quat(eye, target))
+    return dict(pos=eye.tolist(), rot=rot.reshape(3, 3).tolist(), fovy=27., ortho=False)
 
 
 def snapshot(model, data, folder):
@@ -48,6 +63,10 @@ def snapshot(model, data, folder):
         parts.append(dict(id=i, name=m.geom(i).name, body=int(m.geom_bodyid[i]), kind=kind,
                           mesh=int(m.geom_dataid[i]), material=name, group=int(m.geom_group[i]),
                           pos=m.geom_pos[i].tolist(), quat=m.geom_quat[i].tolist(), size=m.geom_size[i].tolist()))
+    slides = {"yash_slide_left": "left_ankle_roll_link", "yash_slide_right": "right_ankle_roll_link"}
+    feet = [p["body"] for p in parts if slides.get(p["name"]) == bodies[p["body"]]["name"]]
+    if len(feet) == 2:
+        cameras["cam_slides"] = _slide_camera(d, feet)
     meta = dict(time=float(d.time), bodies=bodies, materials=materials, parts=parts, cameras=cameras, lights_on=lights_on)
     (folder / "scene.json").write_text(json.dumps(meta, indent=1))
     keys = ("vert", "face", "texcoord", "facetexcoord", "normal", "facenormal",
