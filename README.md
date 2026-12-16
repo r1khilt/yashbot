@@ -5,6 +5,9 @@ chores instead. It wears his face and his Brazil jersey, and it lives in a physi
 from our actual room: measured with an iPhone 3D scan, and textured with photos from a walkthrough
 video.
 
+[Explore the measured HD room](docs/dorm_hd.md) with an interactive Three.js walkthrough, an
+[8K still](media/dorm_hd_8k.jpg) and a [scripted light-switch demo](media/dorm_hd/press_shelf.mp4).
+
 ![hero](media/hero.png)
 
 ![tour](media/tour.gif)
@@ -46,7 +49,7 @@ import gymnasium as gym
 import yashbot  # registers the envs
 
 env = gym.make("YashBot-LightsOff-v0", render_mode="rgb_array")   # options: base_mode="free",
-                                                                  # room="yash_room_scan" | "units_triple",
+                                                                  # room="yash_room_hd" | "yash_room_scan" | "units_triple",
                                                                   # skin=None
 obs, info = env.reset(seed=0)
 obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
@@ -96,6 +99,14 @@ container). The exact layout is documented at the top of `yashbot/env.py`.
 
 ## The rooms
 
+### `yash_room_hd` with the centered entry and rebuilt furniture
+
+[![HD room from the doorway](media/dorm_hd/interior.jpg)](docs/dorm_hd.md)
+
+Use `room="yash_room_hd"` with any of the seven chores. The door opens clockwise to the
+right. The working light switch and outlet sit flush against the back of the left shelf.
+[See the cameras, object motion, measurements and rendering commands.](docs/dorm_hd.md)
+
 ### `yash_room` (default): our actual room, rebuilt clean
 
 ![views](media/views.png)
@@ -144,6 +155,7 @@ A parametric model of the Berkeley Housing spec room, 4.19 × 4.01 × 2.72 m. Di
 
 ```
 yashbot/rooms/     one module per room; __init__.py documents the room interface (LAYOUT etc.)
+  yash_room_hd.py   measured HD room, with hd_*.py and assets/dorm_hd/
   yash_room.py     our room, clean geometry + video photo textures (assets/yash_room_photos/)
   yash_room_scan.py  our room as the raw scan (assets/yash_room/, built by tools/import_scan.py)
   yash_room_common.py  shared measurements, LAYOUT and moving parts for both

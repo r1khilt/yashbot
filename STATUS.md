@@ -4,13 +4,13 @@ This is a shared coordination file for everyone working on this repo, humans and
 sessions alike. **Read it before you start; update it when you claim, finish, or block on
 something.**
 
-_Last updated: 2026-12-15 by Rikhil's Codex (measured HD dorm in progress)._
+_Last updated: 2026-12-16 by Rikhil's Codex (measured HD dorm)._
 
 ## Ownership
 
 | Area | Files | Owner | Status |
 |---|---|---|---|
-| Measured HD dorm | New HD room, EECS Time assets, render/export tools and tests, room registration, HD guide and previews | Rikhil's Codex | In progress |
+| Measured HD dorm | New HD room, EECS Time assets, render/export tools and tests, room registration, HD guide and previews | Rikhil's Codex | Done, see [HD guide](docs/dorm_hd.md) |
 | Scene / robot / infra | `yashbot/scene.py`, `yashbot/robot.py`, `pyproject.toml`, `README.md`, `STATUS.md` | Rikhil's Claude | done |
 | Room model | `yashbot/rooms/units_triple.py`, constants in `yashbot/spec.py` | Rikhil's Claude (room agent) | ✅ done: full room, movable chairs, light switch really darkens the room |
 | Env + tasks | `yashbot/env.py`, `yashbot/tasks.py`, `yashbot/__init__.py`, `tests/test_env.py`, `scripts/rollout.py` | Rikhil's Claude (env agent) | ✅ done: 5 tasks, holonomic and free base modes, crouch/lean |
@@ -23,11 +23,10 @@ _Last updated: 2026-12-15 by Rikhil's Codex (measured HD dorm in progress)._
 | **`move_fridge` chore** (fridge becomes a sliding body; push it back into its nook; scripted push demo) | `rooms/*.py` (fridge body only), `tasks.py`, `env.py`, `__init__.py`, `tests/`, `scripts/rollout.py`, `scripts/push_fridge.py`, `media/fridge.*` | Rikhil's Claude (fridge agent) | ✅ done: `move_fridge` (closet → loft foot, grip assist) + `return_fridge`; scripted demo works 10/10 |
 | Policies / training | e.g. `train/`, `policies/` (create them) | **unclaimed** | not started. Rishabh, want it? |
 
-Everything is on `main`, and the full suite passes (139 passed, 8 skipped: the fridge chores skip `units_triple`). The default room
-`yash_room` is our room rebuilt clean: scan measurements plus video photo textures. The Yash skin
-is on. Nobody is actively editing
-anything. **Policies/training is the open row**: start in a new `train/` directory and use the
-gym ids.
+The default is still `yash_room`. Select `yash_room_hd` for the iPhone scan measurements,
+EECS Time furniture, centered door, flush shelf switch and the two mirrors. The full suite
+passed with 194 tests and 8 skips. The scripted G1 reached and released the new switch in
+30/30 trials. See [the demo](media/dorm_hd/press_shelf.mp4). Policy training remains open.
 
 ## Rules
 1. **Claim before you edit.** Put your name on a row (or add a row), commit, and push
