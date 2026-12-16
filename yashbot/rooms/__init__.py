@@ -28,7 +28,7 @@ A room is a module `yashbot.rooms.<name>` that exposes:
 """
 import importlib
 
-ROOMS = ("yash_room", "yash_room_scan", "units_triple")
+ROOMS = ("yash_room", "yash_room_hd", "yash_room_scan", "units_triple")
 DEFAULT_ROOM = "yash_room"
 
 
