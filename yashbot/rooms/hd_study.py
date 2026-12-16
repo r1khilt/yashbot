@@ -12,6 +12,8 @@ import mujoco
 import numpy as np
 from PIL import Image, ImageDraw
 
+from .hd_plants import build_plants
+from .hd_figurine import build_figurine
 from .hd_beds import build_woozoo
 from .hd_props import _lathe, _mesh, _triangles
 from .yash_room import MESH, _beam, _ell, _img_tex, _local, _mat, _quad, _soft
@@ -27,29 +29,34 @@ def _item(parent, name, pos, yaw=0, loose=False):
 
 def _desk(w, name, pos, yaw, width, depth, height, center):
     d = _item(w, name, pos, yaw)
+    wood = "hd_ash" if name == "loft_desk" else "yr_wood"
     edge = width / 2 - .008
     under = height - .035
     case = under - (.064 if name == "window_desk" else .048)
     front, back = .028, depth - .028
-    d.box(-width / 2, width / 2, 0, depth, under, height, "yr_wood", "col", name=name + "_top")
+    d.box(-width / 2, width / 2, 0, depth, under, height, wood, "col", name=name + "_top")
     d.box(-edge, edge, .005, depth - .005, under - .004, under, "yr_maple_dark", "vis")
-    d.box(-edge, edge, .006, .027, case + .004, under - .004, "yr_wood", "col")
+    d.box(-edge, edge, .006, .027, case + .004, under - .004, wood, "col")
     z = (under + case) / 2
     d.cyl((center, .002, z), (center, .006, z), .012, "yr_brushed", "vis")
     d.box(center - .0015, center + .0015, .001, .002, z - .006, z + .006, "yr_shadow", "vis")
     for x in (-edge + .063, edge - .063):
         d.cyl((x, .055, height), (x, .055, height + .0004), .005, "yr_brushed", "vis")
         d.box(x - .003, x + .003, .0544, .0556, height + .0004, height + .0006, "yr_shadow", "vis")
+    if name == "loft_desk":
+        for x in (-.853, .062, .907):
+            d.cyl((x, .005, z), (x, .007, z), .006, "yr_brass", "vis")
+            d.cyl((x, .004, z), (x, .005, z), .003, "yr_shadow", "vis")
     # Modesty rail, end panels and pedestal, with a recessed plinth on glides.
-    d.box(-edge, edge, back - .02, back, .35, under - .004, "yr_wood", "col")
+    d.box(-edge, edge, back - .02, back, .35, under - .004, wood, "col")
     legs = [-edge + .012]
     if name == "loft_desk":
         legs.append(edge - .012)
     for x in legs:
-        d.box(x - .012, x + .012, front, back, .012, under - .004, "yr_wood", "col")
+        d.box(x - .012, x + .012, front, back, .012, under - .004, wood, "col")
     for x in (center - .1905, center + .1905):
-        d.box(x - .0095, x + .0095, front, back - .02, .036, case, "yr_wood", "col")
-    d.box(center - .181, center + .181, front, back - .02, .036, .055, "yr_wood", "col")
+        d.box(x - .0095, x + .0095, front, back - .02, .036, case, wood, "col")
+    d.box(center - .181, center + .181, front, back - .02, .036, .055, wood, "col")
     d.box(center - .188, center + .188, .065, back, .012, .036, "yr_maple_dark", "col")
     for x in (center - .16, center + .16, *legs):
         for y in (front + .05, back - .05):
@@ -64,12 +71,12 @@ def _desk(w, name, pos, yaw, width, depth, height, center):
         b.b.add_joint(name=b.b.name + "_slide", type=mujoco.mjtJoint.mjJNT_SLIDE,
                       axis=[0, -1, 0], range=[0, .34], damping=4, frictionloss=1.2)
         bottom = .011 - h
-        b.box(-.178, .178, 0, .021, bottom, 0, "yr_wood", "col", mass=.7)
-        b.box(-.174, .174, -.016, 0, -.018, -.005, "yr_wood", "col", mass=.05)
+        b.box(-.178, .178, 0, .021, bottom, 0, wood, "col", mass=.7)
+        b.box(-.174, .174, -.016, 0, -.018, -.005, wood, "col", mass=.05)
         b.box(-.165, .165, .021, .545, bottom, bottom + .012, "yr_white", "col", mass=.65)
-        b.box(-.165, .165, .53, .545, bottom + .012, -.026, "yr_wood", "col", mass=.3)
+        b.box(-.165, .165, .53, .545, bottom + .012, -.026, wood, "col", mass=.3)
         for x in (-.172, .172):
-            b.box(x - .007, x + .007, .021, .545, bottom, -.026, "yr_wood", "col", mass=.35)
+            b.box(x - .007, x + .007, .021, .545, bottom, -.026, wood, "col", mass=.35)
 
 
 def _keycaps(spec):
@@ -105,8 +112,11 @@ def _keycaps(spec):
 
 def _laptop(spec, w, name, pos, yaw, screen):
     b = _item(w, name, pos, yaw)
-    metal = "yr_laptop" if name == "loft_laptop" else "yr_brushed"
+    metal = "hd_study_metal" if name == "loft_laptop" else "yr_brushed"
     b.box(-.178, .178, -.12, .12, 0, .014, metal, "col")
+    if name == "loft_laptop":
+        for x in (-.156, .156):
+            b.cyl((x, -.097, -.003), (x, -.097, 0), .0085, "yr_black_matte", "col")
     for x in [-.178, .178]:
         for y in (.054, .075, .096):
             b.box(x - .0002, x + .0002, y - .0045, y + .0045, .006, .009, "yr_shadow", "vis")
@@ -116,34 +126,95 @@ def _laptop(spec, w, name, pos, yaw, screen):
     b._add("vis", "hd_study_keys", None, True, None, type=MESH, meshname="study_caps", pos=[0, .041, .0145])
     b.box(-.076, .076, -.113, -.024, .014, .0143, "yr_chair_black", "vis")
     b.box(-.075, .075, -.112, -.025, .0143, .0146, metal, "vis")
+    for side in (-1,1):
+        x = side*.157
+        b.box(x-.009, x+.009, -.012, .094, .014, .0141, "yr_charcoal", "vis")
+        b.box(x-.006, x+.006, -.011, .093, .0141, .0142, "hd_study_metal", "vis")
     up = np.array([0, sin(.26), cos(.26)])
     face = np.array([0, -cos(.26), sin(.26)])
     mid = [0, .114, .014] + .12 * up
-    _beam(b, mid - [.178, 0, 0], mid + [.178, 0, 0], .24, .007, up, "yr_laptop")
+    _beam(b, mid - [.178, 0, 0], mid + [.178, 0, 0], .24, .007, up, metal)
+    _beam(b, mid - [.177, 0, 0] + .00365*face, mid + [.177, 0, 0] + .00365*face,
+          .238, .0005, up, "yr_black_matte", "vis")
+    _beam(b, mid - [.018, 0, 0] + .112*up + .0043*face, mid + [.018, 0, 0] + .112*up + .0043*face,
+          .010, .0005, up, "yr_black_matte", "vis")
     _quad(spec, b, name, mid - [.173, 0, 0] - .115 * up + .004 * face,
           [.346, 0, 0], .23 * up, screen)
 
 
+def _workstation_surfaces(spec):
+    # The desk has much paler, less contrasty grain than the stained bed rails.
+    # Use the same EECS Time map for the grain and level to the walkthrough.
+    with Image.open(Path(__file__).resolve().parents[2] / "assets/dorm_hd/oak.webp") as im:
+        grain = np.asarray(im.convert("L"), dtype=float)
+    maple = (grain[..., None] - grain.mean()) * .81 + [223, 191, 119]
+    _mat(spec, "hd_ash", [1]*4, texture=_img_tex(spec, "hd_ash_tex", maple),
+         texuniform=True, texrepeat=(.75, .75), specular=.29)
+    _mat(spec, "hd_study_metal", [.194, .195, .222, 1], specular=.48, shininess=.62)
+    _mat(spec, "hd_glass_display", [.042, .048, .06, 1], specular=.30, shininess=.72)
+    _mat(spec, "hd_desk_strip", [1., .985, .958, 1], emission=.32)
+    for tag, label in (("left", "DELL"), ("right", "LG")):
+        img = Image.new("RGB", (120, 50), "#333439")
+        ImageDraw.Draw(img).text((60, 24), label, anchor="mm", font_size=31, fill="#c1c5c6")
+        _mat(spec, "hd_badge_"+tag, [1]*4, texture=_img_tex(spec, "hd_monitor_"+tag, np.asarray(img)))
+
+
 def _monitors(spec, w, z):
-    # Both displays are asleep in the scan. Only the left has the light bar.
-    for left, y, rise, yaw in ((True, -.055, .14, .075), (False, .98, .10, -.08)):
-        m = _item(w, "monitor_left" if left else "monitor_right", (-1.925, y, z), pi / 2 + yaw)
-        m.box(-.325, .325, 0, .03, rise, rise + .37, "yr_chair_black", "col")
-        m.box(-.319, .319, -.001, 0, rise + .012, rise + .365, "yr_screen_off", "vis")
-        m.box(-.009, .009, -.001, 0, rise + .004, rise + .007, "yr_brushed", "vis")
-        pole = 0 if left else .378
-        m.box(pole - .05, pole + .05, .03, .135, 0, .014, "yr_laptop", "col")
-        m.cyl((pole, .086, .014), (pole, .086, .34), .016, "yr_chair_black", "col")
-        m.cyl((pole, .086, .29), (0, .03, .29), .024, "yr_chair_black", "col")
+    """The white gas arm is on the far left. The right arm also supports the tray."""
+    for left, cx, cy, yaw, width, rise, pole in (
+        (True, -1.855, -.093, .051, .625, .162, -.333),
+        (False, -1.885, .875, -.116, .56, .125, .322),
+    ):
+        h = width * 9/16 + .009
+        r = width / 2
+        m = _item(w, "monitor_left" if left else "monitor_right", (cx, cy, z), pi / 2 + yaw)
+        center = rise + h/2
+        plastic = "yr_black_matte"
+        m.box(-r, r, 0, .013, rise, rise+h, plastic, "col")
+        # Cabinet flares at the VESA mount, with a row of ventilation fins.
+        _soft(spec, m, (0, .032, center-.025), (r*.79, .024, h*.406), plastic, e=.35)
+        m.box(-r+.004, r-.004, -.001, 0, rise+.014, rise+h-.004, "hd_glass_display", "vis")
+        m.box(-r+.002, r-.002, -.0025, 0, rise+.001, rise+.014, "yr_charcoal", "vis")
+        _quad(spec, m, "monitor_logo_"+str(int(left)), (-.012, -.0026, rise+.002),
+              (.024, 0, 0), (0, 0, .010), "hd_badge_left" if left else "hd_badge_right")
+        m.cyl((r-.018, -.001, rise), (r-.018, -.001, rise-.0016), .0013, "yr_brushed", "vis")
+        metal = "yr_plastic" if left else plastic
+        # Machined pivot collars wrap around a shared vertical support post.
+        height = .088 if left else .371
+        m.cyl((pole, .115, 0), (pole, .115, .011), .048, metal, "col")
+        m.cyl((pole, .115, .011), (pole, .115, height), .022 if left else .016, metal, "col")
+        elbow = pole * .49
+        for x, y, level in ((pole, .115, .096 if left else .313), (elbow, .136, .164 if left else .313),
+                            (0, .079, center)):
+            m.cyl((x, y, level-.031), (x, y, level+.031), .023, metal, "col")
+            m.cyl((x, y, level+.031), (x, y, level+.032), .011, "yr_brushed", "vis")
+        for a, b in (((pole, .115, .096 if left else .313), (elbow, .136, .164 if left else .313)),
+                     ((elbow, .136, .164 if left else .313), (0, .079, center))):
+            _beam(m, a, b, .037, .046 if left else .028, (0, 1, 0), metal)
+        m.box(-.055, .055, .039, .067, center-.055, center+.055, plastic, "col")
         if left:
-            m.box(-.024, .024, -.03, .024, rise + .366, rise + .39, "yr_laptop", "vis")
-            m.box(-.217, .217, -.04, -.012, rise + .382, rise + .401, "yr_white", "col")
-            m.box(-.208, .208, -.038, -.014, rise + .38, rise + .382, "yr_lamp_globe", "vis")
-        _cord(spec, m, "yr_black_matte", "lead", [
-            (.18, .03, .21), (.208, .064, .13), (.218, .052, .04),
-            (.221, .04, .003), (.19, -.03, .003), (.102, -.069, .003),
-            (.04, -.065, .003), (-.02, .01, .003), (-.10, .135, .003),
-            (-.146, .097, .003), (-.1, .054, .01), (pole, .086, .034)])
+            # Pivoting lamp tube clamped to the thin bezel, with an opal diffuser.
+            cap = _item(m, "monitor_lightbar", (0, -.024, rise+h+.018))
+            cap.box(-.022, .022, -.002, .042, -.015, .006, metal, "col")
+            cap.box(-.022, .022, .038, .049, -.049, .004, metal, "col")
+            cap.box(-.022, .022, .019, .024, -.024, -.012, metal, "vis")
+            cap.cyl((-.214, 0, 0), (.214, 0, 0), .0105, "yr_plastic", "col")
+            cap.cyl((-.205, -.003, -.007), (.205, -.003, -.007), .005, "hd_desk_strip", "vis")
+            for side in (-1, 1):
+                cap.cyl((side*.214, 0, 0), (side*.217, 0, 0), .010, "yr_brushed", "vis")
+            _cord(spec, cap, "yr_charcoal", "power", [(0, .045, 0), (.043, .113, -.045),
+                   (.167, .125, -.21), (.245, .15, -.315), (.299, .128, -.355), (.335, .135, -.37)], .0018)
+            cap.cyl((.334, .135, -.37), (.348, .135, -.371), .004, "yr_charcoal", "vis")
+        for i, offset in enumerate((-.09, .076)):
+            u = pole - .008*i
+            _cord(spec, m, plastic, f"lead_{i}", [
+                (offset, .018, rise+.05), (offset, .087, rise-.006),
+                (offset+.028, .134, .076), (offset+.058, .112, .003),
+                (offset-.005, .102, .003), (u*.44, .14, .003),
+                (u*.71, .176, .003), (u, .182, .003), (u, .185, .058)], .0026)
+    # The thin joint lines between the rear wall panels run behind both displays.
+    for y in (-.074, .535, 1.145):
+        w.box(-2.12, -2.1194, y-.0008, y+.0008, z, 1.395, "yr_gray_cloth", "vis")
 
 
 def _cord(spec, body, material, label, path, radius=.003):
@@ -185,65 +256,127 @@ def _power_strip(spec, w, name, pos, yaw):
             (reach - .04, -.04, .011), (reach, .076, .05), (reach, .11, .36)])
 
 
-def _plant(spec, w, z):
-    # Arching succulent leaves, individually curved across a central keel.
-    p = _item(w, "loft_plant", (-1.847, -.263, z))
-    _lathe(spec, p.b, "plant_pot", "yr_chair_black", [.001, .034, .042, .044, .044, .037, .035],
-           [0, 0, .071, .072, .08, .08, .073])
-    p.cyl((0, 0, .067), (0, 0, .073), .036, "yr_shadow", "vis")
-    p.cyl((0, 0, 0), (0, 0, .081), .043)
-    u, t = np.meshgrid(np.linspace(-1, 1, 7), np.linspace(0, 1, 15))
-    for k, color in enumerate(((.24, .36, .17), (.43, .51, .26), (.19, .32, .23))):
-        mat = _mat(spec, f"hd_plant_{k}", [*color, 1], specular=.4)
-        leaves, faces = [], []
-        for i in range(k, 21, 3):
-            a = 2.4 * i
-            f = i / 21
-            reach = (.061 - .042*f) * t
-            blade = .011 * (.1 + np.sin(t*pi)**.76) * u
-            h = .072 + (.043 + .055*f) * np.sin(t * (2.58 - f)) + abs(blade) * .53
-            x, y = reach*cos(a) - blade*sin(a), .68*(reach*sin(a) + blade*cos(a))
-            grid = np.arange(t.size).reshape(t.shape) + len(leaves) * t.size
-            leaves.extend([np.stack([x, y, h], -1), np.stack([x, y, h - .00095], -1)])
-            faces.extend([_triangles(grid[::-1]), _triangles(grid + t.size)])
-        _mesh(spec, p.b, f"rosette_{k}", np.stack(leaves), np.concatenate(faces), mat)
-
-
 def _stands(spec, w, z):
-    # Bent sheet-metal riser between the two displays. The centre is empty.
-    b = _item(w, "laptop_stand", (-1.79, .446, z), pi/2 - .14)
+    # The two return bends and elongated openings in the black aluminum riser.
+    b = _item(w, "laptop_stand", (-1.751, .492, z), pi/2 - .14)
     for sign in (-1, 1):
         x = sign*.106
-        b.box(x-.021, x+.021, -.105, .108, 0, .003, "yr_laptop", "col")
+        b.box(x-.021, x+.021, -.105, .108, 0, .003, "yr_black_matte", "col")
         for edge in (-.014, .014):
-            b.box(x+edge-.006, x+edge+.006, .105, .108, .003, .144, "yr_laptop", "col")
-        for h in (.003, .085):
-            b.box(x-.01, x+.01, .105, .108, h, h+.042, "yr_laptop", "vis")
-        _beam(b, (x, .107, .144), (x, -.096, .088), .042, .004, [1, 0, 0], "yr_laptop")
+            b.box(x+edge-.006, x+edge+.006, .105, .108, .003, .144, "yr_black_matte", "col")
+        for h in (.003, .102):
+            b.box(x-.01, x+.01, .105, .108, h, h+.042, "yr_black_matte", "vis")
+        _beam(b, (x, .107, .144), (x, -.096, .088), .042, .004, [1, 0, 0], "yr_black_matte")
         _beam(b, (x, .097, .145), (x, -.088, .094), .034, .002, [1, 0, 0], "yr_gray_cloth", "vis")
-        b.box(x-.021, x+.021, -.098, -.094, .086, .099, "yr_laptop", "vis")
-    b.box(-.087, .087, -.105, -.082, 0, .003, "yr_laptop", "col")
-    # Perforated tray cantilevered from the right-hand monitor arm.
-    t = _item(w, "monitor_tray", (-1.761, 1.326, z), pi/2 - .4)
-    t.cyl((-.133, .172, .151), (0, .03, .151), .014, "yr_chair_black", "col")
-    _beam(t, (0, -.099, .091), (0, .101, .217), .262, .005, [1, 0, 0], "yr_laptop")
+        b.box(x-.021, x+.021, -.098, -.094, .086, .099, "yr_black_matte", "vis")
+    b.box(-.087, .087, -.105, -.082, 0, .003, "yr_black_matte", "col")
+
+    # The low arm on the right-hand monitor pole carries a ventilated tray.
+    # Put the sleeve in world space so the two parts meet at the pivot.
+    arm = _item(w, "tray_arm", (-1.962, 1.208, z))
+    arm.cyl((0, 0, .057), (0, 0, .104), .025, "yr_black_matte", "col")
+    _beam(arm, (0, 0, .082), (.119, .102, .105), .03, .022, (0, 0, 1), "yr_black_matte")
+    _beam(arm, (.119, .102, .105), (.194, .075, .155), .03, .022, (0, 0, 1), "yr_black_matte")
+    arm.cyl((.119, .102, .078), (.119, .102, .132), .022, "yr_black_matte", "col")
+    t = _item(w, "monitor_tray", (-1.768, 1.283, z), pi/2 - .515)
+    _beam(t, (0, -.1, .104), (0, .1, .213), .122, .005, [1, 0, 0], "yr_black_matte", "col")
     for x in (-.05, .05):
-        for y in (-.045, .045):
-            h = .154 + y*.63
-            t.cyl((x, y, h), (x, y-.003, h+.004), .003, "yr_brushed", "vis")
-    im = Image.new("RGB", (600, 540), "#222528")
-    draw = ImageDraw.Draw(im)
-    for i in range(10, 600, 13):
-        for j in range(10, 540, 13):
-            draw.ellipse((i-3, j-3, i+3, j+3), fill="#07090b", outline="#42464a")
-    _mat(spec, "hd_tray", [1]*4, texture=_img_tex(spec, "tray_tex", np.asarray(im)))
-    _quad(spec, t, "tray", (-.129, -.10, .094), (.258, 0, 0), (0, .20, .126), "hd_tray")
+        for y in (-.05, .05):
+            h = .1585 + y*.545
+            t.cyl((x, y, h), (x, y-.003, h+.005), .003, "yr_brushed", "vis")
+    for sign in (-1, 1):
+        _beam(t, (sign*.101, -.1, .104), (sign*.101, .1, .213), .08, .005, [1, 0, 0], "yr_proxy", "proxy")
+    # Punch 200 individual slots in the angled wings. Join only the visible
+    # sheet and the return inside each hole. The contact shape spans the slots.
+    row, col = np.indices((20, 10))
+    a = np.arange(12)*pi/6 + pi/4
+    u, v = np.cos(a), np.sin(a)
+    scale = np.maximum(abs(u), abs(v))
+    center = np.sign(col-4.5) * (.061 + (abs(col-4.5)*.016))
+    x = center.ravel()[:, None, None] + np.stack([u/scale*.008, .003*np.sign(u) + .003*u,
+                                                   .003*np.sign(u) + .003*u])
+    y = ((row-9.5)*.01).ravel()[:, None, None] + np.stack([v/scale*.005, .0025*v, .0025*v])
+    h = .1585 + .545*y + np.array([.0028, .0028, -.0028])[:, None]
+    vertices = np.stack([x, y, h], axis=-1)
+    ids = np.arange(x.size).reshape(x.shape)
+    ring = np.concatenate((ids, ids[..., :1]), -1)
+    faces = np.array([_triangles(loop) for loop in ring]).ravel()
+    _mesh(spec, t.b, "tray_slots", vertices, faces, "yr_black_matte")
+    _beam(t, (-.14, -.1, .104), (.14, -.1, .104), .007, .007, (0, 1, 0), "yr_black_matte")
+    _beam(t, (-.14, .1, .213), (.14, .1, .213), .007, .007, (0, 1, 0), "yr_black_matte")
+
+
+def _lamp(spec, w, z):
+    # White folding task light plugged into the cube hub on the right at 28.5 s.
+    b = _item(w, "loft_usb_hub", (-1.152, 1.397, z), .2)
+    _soft(spec, b, (0, 0, .021), (.043, .047, .021), "yr_plastic", .25)
+    b.box(-.042, .042, -.046, .046, 0, .042)
+    for y in (-.03, -.011, .008, .028):
+        b.box(.042, .043, y-.0035, y+.0035, .01, .024, "yr_black_matte", "vis")
+        b.box(.043, .0432, y-.002, y+.0002, .012, .022, "yr_gray_cloth", "vis")
+    _soft(spec, b, (0, -.005, .062), (.042, .039, .021), "yr_black_matte", .25)
+    b.box(-.04, .04, -.045, .034, .042, .082)
+    _cord(spec, b, "yr_black_matte", "charge", [( .042, .028, .017), (.076, .028, .017), (.132, .024, .007),
+          (.142, .018, -.036), (.14, .012, -.165), (.137, -.005, -.308), (.15, -.048, -.571),
+          (.13, -.032, -.781), (.09, -.061, -.776), (.013, -.046, -.776), (-.028, .04, -.776)], .0018)
+    _cord(spec, b, "yr_black_matte", "supply", [(-.04, .012, .055), (-.075, .013, .064), (-.11, .009, .015),
+          (-.139, .014, .003), (-.237, .075, .003), (-.458, .15, .003), (-.58, .163, .003),
+          (-.726, .161, .003), (-.827, .094, .003), (-.849, .034, .01), (-.778, -.036, .047)], .0023)
+    lamp = _item(w, "loft_task_lamp", (-1.256, 1.423, z), .08)
+    _soft(spec, lamp, (0, 0, .007), (.041, .045, .007), "yr_plastic", .23)
+    lamp.box(-.04, .04, -.044, .044, 0, .015)
+    lamp.box(-.013, .013, -.011, .011, .014, .355, "yr_plastic", "col")
+    lamp.cyl((0, -.013, .355), (0, .013, .355), .013, "yr_brushed", "col")
+    for side in (-1, 1):
+        lamp.cyl((0, side*.013, .355), (0, side*.015, .355), .011, "yr_plastic", "vis")
+    _beam(lamp, (-.005, 0, .36), (-.293, 0, .365), .036, .014, (0, 1, 0), "yr_plastic")
+    _beam(lamp, (-.049, 0, .352), (-.284, 0, .356), .026, .002, (0, 1, 0), "hd_desk_strip", "vis")
+    for x in (-.013, 0, .013):
+        lamp.cyl((x, -.032, .014), (x, -.032, .015), .0037, "yr_brushed", "vis")
+    _cord(spec, lamp, "yr_plastic", "supply", [(.024, -.022, .014), (.026, -.03, .052), (.049, -.032, .086),
+          (.066, -.031, .087), (.077, -.032, .076)], .002)
+
+
+def _personal_effects(spec, w, z):
+    # Small desktop items reconstructed in the order visible in the close pass.
+    watch = _item(w, "loft_watch", (-1.822, -.351, z), pi/2-.11)
+    _soft(spec, watch, (0, 0, .007), (.022, .019, .006), "yr_brushed", e=.38)
+    _soft(spec, watch, (0, 0, .012), (.021, .018, .003), "yr_screen_off", e=.38)
+    watch.cyl((-.007, .019, .007), (-.007, .021, .007), .004, "yr_brushed", "vis")
+    watch.box(-.117, .123, -.012, .012, 0, .012)
+    for s in (-1, 1):
+        _beam(watch, (s*.019, 0, .007), (s*.115, 0, .002), .022, .003, (0, 1, 0), "yr_black_matte", "vis")
+    for i in range(6):
+        x = .067+.007*i
+        watch.cyl((x, 0, .004), (x, 0, .0067-.00035*i), .0016, "yr_shadow", "vis")
+    notes = _item(w, "loft_sticky_notes", (-1.964, .435, z), .15)
+    for i, color in enumerate(("yr_red", "yr_royal", "yr_cream")):
+        notes.box(-.033, .033, -.038, .038, .008*i, .008*(i+1), color, "col")
+    for i, (x, y, mat) in enumerate(((-1.736, .270, "yr_rust"), (-1.451, .484, "yr_sage"))):
+        sweet = _item(w, f"loft_candy_{i}", (x, y, z), i*1.7-.18)
+        _ell(sweet, (0, 0, .014), (.019, .017, .014), mat, "col")
+        if i:
+            sweet.cyl((.014, 0, .014), (.079, 0, .002), .0017, "yr_white", "vis")
+        u, t = np.meshgrid(np.linspace(-1, 1, 43), np.linspace(-1, 1, 32))
+        h = .032*np.exp(-1.5*u*u - 2*t*t) + .0024*np.cos(22*u+4*t)
+        film = np.stack([.026*u, .024*t+.002*np.sin(12*u), .003+h], -1)
+        _mesh(spec, sweet.b, "candy_wrapper", film, _triangles(np.arange(t.size).reshape(t.shape)),
+              "yr_clear_bin")
+    # Floor leads loop behind the chair to the power distributor.
+    cord = _item(w, "loft_extension_leads", (-1.932, -.158, .003))
+    for i in (0, 1):
+        path = np.array([(0, 0, .024), (.056, -.024, .001), (.114, .031, 0), (.046, .166, 0),
+                         (.011, .236, 0), (.031, .388, 0), (.127, .428, 0), (.142, .312, 0),
+                         (.056, .284, .006), (.015, .41, .008), (.013, .463, .081), (.007, .47, .344)])
+        path[:, 0] += .024*i*np.sin(np.arange(len(path)))
+        path[:, 1] += .028*i
+        _cord(spec, cord, "yr_plastic", f"lead_{i}", path, .003)
 
 
 def _desk_bits(spec, w, z):
     # Walkthrough 24.5s and 64.13s. On the right, a crinkled paper wrapper,
     # a pair of contact-lens wells and a small hinged earbud case.
-    p = _item(w, "paper_packet", (-1.516, .625, z), -.53)
+    p = _item(w, "paper_packet", (-1.537, .623, z), -.53)
     a, t = np.meshgrid(np.linspace(0, 2*pi, 49), np.linspace(0, 1, 29))
     wrinkle = np.sin(12*a+7*t) * np.cos(9*t) + .55*np.cos(16*a-4*t)
     y = (.046 + .004*wrinkle) * np.cos(a) * (1 + .1*np.sin(12*t))
@@ -254,7 +387,7 @@ def _desk_bits(spec, w, z):
     grid = np.arange(t.size).reshape(t.shape)
     _mesh(spec, p.b, "wrapper", v, _triangles(grid), "yr_khaki")
     p.box(-.064, .064, -.044, .044, 0, .056)
-    lens = _item(w, "lens_case", (-1.47, .508, z), pi/2-.09)
+    lens = _item(w, "lens_case", (-1.489, .470, z), pi/2-.09)
     lens.box(-.016, .016, -.005, .005, 0, .008, "yr_white", "col")
     for x, color in ((-.015, "yr_white"), (.015, "yr_sage")):
         lens.cyl((x, 0, 0), (x, 0, .013), .012, "yr_white", "col")
@@ -263,7 +396,7 @@ def _desk_bits(spec, w, z):
     _soft(spec, case, (0, 0, 0), (.031, .023, .011), "yr_plastic", e=.58)
     case.box(-.029, .029, -.021, .021, -.011, .011, mass=.058)
     case.box(-.013, .013, .001, .003, .0109, .0113, "yr_brushed", "vis")
-    b = _item(w, "wired_mouse", (-1.72, -.373, z), -.15)
+    b = _item(w, "wired_mouse", (-1.674, -.384, z), -.13)
     _soft(spec, b, (0, 0, .019), (.056, .032, .021), "yr_plastic", e=.84)
     b.box(-.05, .05, -.031, .031, 0, .036)
     b.cyl((-.017, -.003, .038), (-.017, .003, .038), .007, "yr_charcoal", "vis")
@@ -274,7 +407,8 @@ def _desk_bits(spec, w, z):
 
 def _loft_props(spec, w, z, photos):
     _monitors(spec, w, z)
-    _plant(spec, w, z)
+    build_plants(spec, w)
+    build_figurine(spec, w)
     _stands(spec, w, z)
     _desk_bits(spec, w, z)
     # Frame 3844 rectified at both exposed ends. Graphic underneath the
@@ -282,25 +416,33 @@ def _loft_props(spec, w, z, photos):
     path = Path(__file__).resolve().parents[2] / "assets/dorm_hd/loft_mat.webp"
     with Image.open(path) as img:
         _mat(spec, "hd_mousepad_cloth", [1]*4, texture=_img_tex(spec, "hd_mousepad_tex", np.asarray(img)))
-    b = _item(w, "loft_mousepad", (-1.40, .02, z))
+    b = _item(w, "loft_mousepad", (-1.407, .004, z))
     b.box(-.152, .152, -.44, .44, 0, .003, "yr_mousepad", "col")
     _quad(spec, b, "mat_print", (.152, -.44, .0033), (0, .88, 0), (-.304, 0, 0), "hd_mousepad_cloth")
-    _laptop(spec, w, "loft_laptop", (-1.31, .05, z + .003), pi / 2 + .08,
+    # Short charging leads join the rear ports to the space behind the terminal.
+    cord = _item(w, "loft_charging_lead", (-1.318, -.247, z))
+    _cord(spec, cord, "yr_black_matte", "usb", [(0, 0, .011), (-.002, -.024, .011),
+          (-.023, -.041, .005), (-.162, -.051, .005), (-.284, -.039, .004),
+          (-.395, -.021, .002), (-.435, .039, .002), (-.452, .18, .002),
+          (-.504, .279, .003), (-.521, .287, .085), (-.534, .29, .174)], .0018)
+    cord.cyl((0, .003, .011), (-.002, -.018, .011), .0036, "yr_black_matte", "vis")
+    _laptop(spec, w, "loft_laptop", (-1.230, -.071, z + .003), pi / 2 + .044,
             "yr_desk_laptop" if "desk_laptop" in photos else "yr_screen_on")
-    b = _item(w, "loft_keyboard", (-1.665, .762, z), pi / 2 - .07)
+    b = _item(w, "loft_keyboard", (-1.71, .762, z), pi / 2 - .07)
     b.box(-.151, .151, -.061, .061, 0, .019, "yr_laptop", "col")
     b._add("vis", "hd_study_keys", None, True, None, type=MESH, meshname="study_caps", pos=[0, 0, .019])
-    b = _item(w, "loft_mousepad_right", (-1.67, 1.1, z), .12)
+    _cord(spec, b, "yr_black_matte", "usb", [(0, .059, .014), (-.029, .117, .005),
+          (-.014, .164, .005), (.061, .201, .004), (.163, .195, .003), (.211, .246, .007),
+          (.256, .288, .012), (.235, .288, .154)], .0022)
+    b = _item(w, "loft_mousepad_right", (-1.702, 1.061, z), .233)
     b.box(-.093, .093, -.109, .109, 0, .003, "yr_mousepad", "col")
-    m = _item(w, "loft_mouse", (-1.68, 1.078, z + .003), pi / 2 + .16)
+    m = _item(w, "loft_mouse", (-1.70, 1.032, z + .006), pi / 2 + .16)
     _ell(m, (0, 0, .017), (.033, .058, .02), "yr_chair_black", "col")
+    _cord(spec, b, "yr_black_matte", "mouse", [(-.041, -.023, .016), (-.12, -.016, .007),
+          (-.157, -.034, .003), (-.182, -.048, .003), (-.24, -.041, .003), (-.284, -.013, .149)], .0016)
     m.cyl((-.004, .018, .036), (.004, .018, .036), .006, "yr_gray_cloth", "vis")
-    lamp = _item(w, "loft_task_lamp", (-1.16, 1.415, z))
-    lamp.box(-.06, .06, -.05, .05, 0, .018, "yr_white", "col")
-    lamp.box(-.015, .015, -.011, .011, .018, .38, "yr_white", "col")
-    lamp.box(-.27, .015, -.018, .018, .38, .399, "yr_white", "col")
-    lamp.box(-.26, -.035, -.015, .015, .378, .38, "yr_lamp_globe", "vis")
-    lamp.cyl((.045, 0, .018), (.045, 0, .021), .008, "yr_brushed", "vis")
+    _lamp(spec, w, z)
+    _personal_effects(spec, w, z)
     _power_strip(spec, w, "loft_strip", (-1.98, -.23, 0), pi / 2)
     ball = _item(w, "loft_ball", (-1.96, .39, .111), loose=True)
     _ell(ball, (0, 0, 0), .11, "yr_ball", "col", mass=.42)
@@ -440,9 +582,10 @@ def _window_props(spec, w, z):
 def build_study(spec, w, photos):
     """Install desks and independent desk accessories into the HD room."""
     _keycaps(spec)
+    _workstation_surfaces(spec)
     d = LOFT_DESK
     _desk(w, "loft_desk", (d["x1"], (d["y0"] + d["y1"]) / 2, 0), pi / 2,
-          d["y1"] - d["y0"], d["x1"] - d["x0"], d["z1"], .236)
+          d["y1"] - d["y0"], d["x1"] - d["x0"], d["z1"], .231)
     _loft_props(spec, w, d["z1"], photos)
     d = WINDOW_DESK
     _desk(w, "window_desk", ((d["x0"] + d["x1"]) / 2, d["y0"], 0), 0,

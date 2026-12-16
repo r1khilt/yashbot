@@ -15,12 +15,13 @@ from . import yash_room as room
 from . import yash_room_common as scan
 from .hd_beds import build_beds, build_chair
 from .hd_closets import build_closets
-from .hd_entry import ENTRY_LEFT, ENTRY_RIGHT, LIGHTS_SPAWN, PLATE_Z, SHELF_MID, build_entry
+from .hd_entry import ENTRY_LEFT, ENTRY_RIGHT, LIGHTS_SPAWN, PLATE_Z, SHELF_BACK, SHELF_MID, build_entry
 from .hd_backpack import build_backpack
 from .hd_purifier import build_purifier
 from .hd_props import build_props
 from .hd_shoes import build_shoes
 from .hd_study import build_study
+from .hd_window import build_window_devices
 from .yash_room_common import Body, CEIL_Z, SOFFIT_Z, WINDOW, X0, X1, Y0, Y1
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets/dorm_hd"
@@ -173,23 +174,7 @@ def _windows(spec, w):
 
 
 def _window_items(spec, w):
-    tower = Body(w, "tower_fan", (-.865, 1.73, 0))
-    tower.cyl((-.865, 1.73, 0), (-.865, 1.73, .035), .103, "yr_fan", "col")
-    tower.cyl((-.865, 1.73, .035), (-.865, 1.73, 1), .071, "yr_white", "col")
-    tower.box(-.904, -.826, 1.655, 1.676, .18, .89, "yr_charcoal", "vis")
-    for x in np.linspace(-.904, -.826, 10):
-        tower.box(x-.001, x+.001, 1.653, 1.655, .18, .89, "yr_heater_slot", "vis")
-    tower.cyl((-.865, 1.73, 1), (-.865, 1.73, 1.003), .06, "yr_screen_off", "vis")
-    lamp = Body(w, "floor_lamp", (-.45, 1.71, 0))
-    lamp.cyl((-.45, 1.71, 0), (-.45, 1.71, .02), .14, "yr_trim", "col")
-    lamp.cyl((-.45, 1.71, .02), (-.45, 1.71, 1.375), .012, "yr_trim", "col")
-    room._ell(lamp, (-.45, 1.71, 1.50), .145, "yr_lamp_globe", "col", shadow=False)
-    heater = Body(w, "space_heater", (-.642, 1.705, 0))
-    room._soft(spec, heater, (-.642, 1.705, .245), (.068, .094, .245), "yr_chair_black", e=.2)
-    heater.box(-.710, -.574, 1.611, 1.799, 0, .49)
-    for i in range(13):
-        z = .09 + .026*i
-        heater.box(-.692, -.592, 1.609, 1.619, z, z+.009, "yr_alu", "vis")
+    build_window_devices(spec, w)
     suitcase = Body(w, "suitcase", (1, 1.69, 0))
     room._soft(spec, suitcase, (1, 1.69, .35), (.093, .14, .31), "yr_black_cloth", e=.16)
     suitcase.box(.907, 1.093, 1.55, 1.83, 0, .66)
@@ -220,12 +205,17 @@ def _cameras(w):
         ("cam_interior", (-.077, -1.45, 1.315), (-.077, 1.12, 1.33), 90),
         ("cam_entry", (.52, 1.39, 1.50), (-.01, -1.46, 1.28), 63),
         ("cam_threshold", (.19, -2.76, 1.55), (-.15, -.78, 1.39), 60),
-        ("cam_switch", (.21, -1.56, 1.395), (ENTRY_LEFT, SHELF_MID, PLATE_Z), 32),
-        ("cam_desk", (-.20, -.64, 1.287), (-1.6, .35, 1.02), 42),
+        ("cam_switch", (.135, -1.65, 1.34), (SHELF_BACK, SHELF_MID, PLATE_Z), 34),
+        ("cam_desk", (-.16, .425, 1.24), (-1.66, .46, 1.028), 50),
+        ("cam_plants", (-1.59, -.105, .939), (-1.914, -.014, .850), 48),
         ("cam_purifier", (.22, -.43, .606), (1.04, -.055, .222), 41),
         ("cam_fan", (.327, 1.18, 1.17), (.684, 1.645, .953), 45),
         ("cam_bunk", (-.55, -1.16, 1.56), (1.31, .55, 1.14), 65),
         ("cam_clamp", (.11, -.99, 1.84), (1.09, -.38, 1.968), 33),
+        ("cam_hamper", (.918, -.578, .736), (1.84, -.66, .261), 49),
+        ("cam_cart", (.59, -.91, 1.18), (1.98, -.976, .88), 76),
+        ("cam_mirror", (-.52, -.82, 1.28), (-2.05, -1.03, .982), 72),
+        ("cam_lamp", (-.257, .805, 1.14), (-.705, 1.70, .855), 89),
         ("cam_wardrobe", (.90, -.78, 1.59), (1.305, -1.8, 1.58), 67),
     ]:
         w.b.add_camera(name=name, pos=eye, quat=look_at_quat(eye, target), fovy=fov)

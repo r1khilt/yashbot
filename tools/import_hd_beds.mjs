@@ -344,11 +344,36 @@ function accessories(kind, room) {
   }
   const tray = lathe([[0,.013],[.092,.013],[.096,.014],[.098,.017],[.098,.022],[.096,.024],[0,.024]]);
   add(clamp, tray.rotateX(PI/2).translate(.018,0,0), 'fan_tray', saddle);
-  parts.beds[kind + '_fan_tray'].yaw = loft ? .26 : -1.02;
-  // An insulated flex curves away from the tray and follows the end post.
-  const lead = [[.101,-.024,.034], [.133,-.039,.029], [.142,-.05,-.014], [.132,-.072,-.36],
-    [.095,-.13,-.53], [.042,-.18,-.59], [.034,-.181,-.89], [.03,-.179,-1.16], [-.015,-.18,-1.21]];
-  add(clamp, tube(lead, .0027, 72), 'fan_lead','yr_fan');
+  const yaw = loft ? .26 : -1.02;
+  parts.beds[kind + '_fan_tray'].yaw = yaw;
+
+  // The leads leave the fixed rear of each base. Route in world space to
+  // the actual strips under the desk and on the face of the bunk post.
+  const world = new THREE.Group();
+  const exit = r => [rail + .018*sign + r*sin(yaw), clamp.position.y - r*cos(yaw), room.rail + .037];
+  const lead = [exit(.098), exit(.113)];
+  if (loft) {
+    // Round the entry-facing corner, drop down the outside of the wood,
+    // then pass under the raised desk end panel and behind the strip.
+    lead.push([-.997,-.526,2.001], [-.998,-.589,1.925], [-1.02,-.618,1.867],
+      [-1.063,-.617,1.78], [-1.068,-.616,1.72], [-1.07,-.619,1.3],
+      [-1.068,-.616,.87], [-1.074,-.62,.51], [-1.068,-.616,.19],
+      [-1.084,-.619,.091], [-1.129,-.61,.033], [-1.19,-.543,.009],
+      [-1.263,-.519,.004], [-1.48,-.527,.003], [-1.75,-.511,.003],
+      [-1.877,-.46,.003], [-1.985,-.433,.003], [-2.037,-.397,.004],
+      [-2.061,-.318,.012], [-2.044,-.272,.069], [-2.011,-.268,.094],
+      [-1.985,-.268,.089], [-1.98,-.268,.068]);
+    for (const z of [1.72,.87,.19]) {
+      add(world, plate(.019,.011,.008,-1.068,-.6155,z), 'fan_cable_clips', 'yr_white');
+    }
+    add(world, plate(.032,.033,.04,-1.98,-.268,.05), 'fan_plug', 'yr_fan', true);
+  } else {
+    lead.push([1.006,-.306,1.925], [1.009,-.342,1.822], [1.021,-.368,1.57],
+      [1.033,-.383,1.22], [1.046,-.394,.772], [1.056,-.399,.476],
+      [1.047,-.406,.322], [1.052,-.409,.208]);
+    add(world, plate(.04,.033,.04,1.054,-.409,.19), 'fan_plug', 'yr_fan', true);
+  }
+  add(world, tube(lead, .0027, loft ? 320 : 154), 'fan_lead', 'yr_fan');
 
   const caddy = new THREE.Group();
   caddy.position.set(rail, room.y1 - 0.43, room.rail);

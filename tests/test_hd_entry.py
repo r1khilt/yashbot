@@ -35,7 +35,11 @@ def test_outlet_and_switch_in_middle_shelf(model):
     d = mujoco.MjData(model)
     mujoco.mj_forward(model, d)
     center = d.geom("shelf_faceplate").xpos
-    assert center[0] < 0
+    # The faceplate touches the shelf back with the whole center bay open.
+    rear = d.geom("shelf_back").xpos[0] + model.geom("shelf_back").size[0]
+    assert center[0] - model.geom("shelf_faceplate").size[0] == pytest.approx(rear)
+    assert rear < d.geom("shelf_board_2").xpos[0] - 0.08
+    assert not any(model.geom(i).name == "shelf_center" for i in range(model.ngeom))
     assert center[1] == pytest.approx(d.geom("shelf_back").xpos[1])
     assert d.geom("shelf_board_2").xpos[2] < center[2] < d.geom("shelf_board_3").xpos[2]
     assert d.geom("outlet_0").xpos[2] < center[2] < d.geom("outlet_1").xpos[2]

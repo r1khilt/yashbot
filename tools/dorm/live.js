@@ -1,6 +1,7 @@
 // A walkable view of a MuJoCo snapshot. Keep the simulation's right-handed
 // Z-up frame everywhere, including the pose of every named camera.
 import * as T from '/three.js';
+import {Reflector} from '/Reflector.js';
 import {contactLight} from '/contact-light.js';
 
 const clamp = T.MathUtils.clamp;
@@ -64,9 +65,9 @@ function weaveMap() {
 }
 
 function fabricFinish(mat, yarn) {
-  const shell = mat.name.startsWith('hd_cloth_puffer');
-  mat.roughness = shell ? .55 : .85;
-  mat.sheen = shell ? .055 : .14;
+  const finish = {hd_cloth_cotton:[.84,.14],hd_cloth_fleece:[.93,.26],
+    hd_cloth_puffer_shell:[.34,.045],hd_cloth_twill:[.69,.08]};
+  [mat.roughness, mat.sheen] = finish[mat.name] || [.85,.14];
   mat.sheenColor.set(0xe4e1dc);
   mat.sheenRoughness = .78;
   mat.onBeforeCompile = shader => {
@@ -96,8 +97,8 @@ async function materials(data, renderer, yarn) {
   await Promise.all(Object.entries(data.materials).map(async ([name, surface]) => {
     const color = new T.Color().setRGB(...surface.color.slice(0,3), T.SRGBColorSpace);
     const fabric = /cloth|bedding|curtain|blanket|sheet|pillow|denim|seat|shirt|towel|floor|jersey/.test(name);
-    const metal = /brushed|chrome|brass|alu|closer|mirror|^metal$/.test(name);
-    const shiny = /mw_glass|hd_smoked|hd_purifier_controls|^yr_black$|screen_off|mirror|laptop|microwave|fridge/.test(name);
+    const metal = /hd_ganesha_brass|hd_study_metal|brushed|chrome|brass|alu|closer|mirror|^metal$/.test(name);
+    const shiny = /hd_glass_display|hd_device_control|mw_glass|hd_smoked|hd_purifier_controls|^yr_black$|screen_off|mirror|laptop|microwave|fridge/.test(name);
     const molded = /plastic|bottle|fan|woozoo|purifier|hd_abs|hd_pack_/.test(name);
     const Material = fabric ? T.MeshPhysicalMaterial : T.MeshStandardMaterial;
     const mat = new Material({
@@ -132,6 +133,7 @@ async function materials(data, renderer, yarn) {
       mat.emissiveIntensity = name === 'hd_view' ? 3.6 : .86;
       mat.color.set(0x000000);
     }
+    if (name === 'hd_device_led') mat.emissive.set(0xff3322).multiplyScalar(1.9);
     if (name === 'hd_hall_light') mat.emissive.set(0xffdfba).multiplyScalar(3);
     if (name === 'yr_mirror') {
       mat.metalness = .96;
@@ -189,16 +191,20 @@ function lighting(scene, mats) {
   hall.position.set(.08, -2.87, 2.24);
   const bounce = new T.PointLight(0xffedd3, 2.8, 5, 1.3);
   bounce.position.set(.1, -.39, 1.5);
-  scene.add(sky, window, hall, bounce);
+  const closet = new T.PointLight(0xffeedc, 1, 2.55, 1.5);
+  closet.position.set(.86, -.66, 1.63);
+  scene.add(sky, window, hall, bounce, closet);
   return on => {
     sky.intensity = on ? 1.35 : .44;
     ceiling.intensity = on ? 9.8 : 0;
-    bounce.intensity = on ? 2.1 : 0;
+    bounce.intensity = on ? 1.85 : 0;
+    closet.intensity = on ? 1.25 : 0;
     for (const mat of Object.values(mats)) {
       if (mat.roughness > .35) continue;
       const intensity = mat.name === 'yr_mirror' ? .94 : mat.roughness < .24 ? .66 : .19;
       mat.envMapIntensity = intensity*(on ? 1 : .45);
     }
+    if (mats.hd_desk_strip) mats.hd_desk_strip.emissive.set(0xffedd5).multiplyScalar(on ? 2.3 : 0);
     for (const name of ['lightbox_lens', 'yr_lamp_globe']) {
       mats[name].emissive.set(0xffdfaa).multiplyScalar(on ? 4.5 : 0);
     }
@@ -237,7 +243,7 @@ export async function start(canvas) {
   scene.background = new T.Color(0x1b2026);
   const yarn = weaveMap();
   const mats = await materials(data, renderer, yarn);
-  const cache = new Map(), roof = [], bots = [];
+  const cache = new Map(), roof = [], bots = [], mirrors = [];
   const bodies = data.bodies.map(b => {
     const group = new T.Group();
     group.name = b.name;
@@ -261,6 +267,22 @@ export async function start(canvas) {
     mesh.receiveShadow = part.material !== 'hd_view';
     mesh.userData.body = part.body;
     bodies[part.body].add(mesh);
+    if (part.material === 'yr_mirror' && renderer.extensions.has('EXT_color_buffer_float')) {
+      // The reflective plane only appears in a first-person view. Each reflected
+      // camera sees the metal-backed glass and never invokes the other mirror.
+      const [depth, width, height] = part.size;
+      const direction = bodies[part.body].position.x < 0 ? 1 : -1;
+      const plane = new Reflector(new T.PlaneGeometry(height*2, width*2),
+        {color:0xb6bbbd, textureWidth:960, textureHeight:960, multisample:0, clipBias:.0001});
+      plane.rotation.y = direction*Math.PI/2;
+      plane.position.copy(mesh.position);
+      plane.position.x += direction*(depth+.00018);
+      plane.layers.set(1);
+      plane.name = mesh.name;
+      plane.userData.body = part.body;
+      bodies[part.body].add(plane);
+      mirrors.push(plane);
+    }
     if (part.group === 1) roof.push(mesh);
   }
   const setLights = lighting(scene, mats);
@@ -271,6 +293,7 @@ export async function start(canvas) {
   const radiance = reflections(renderer, scene, mats);
 
   const eye = new T.PerspectiveCamera(60, 1, .013, 35);
+  eye.layers.enable(1);
   const plan = new T.OrthographicCamera(-3, 3, 3, -3, .01, 25);
   const contact = contactPass(renderer, eye, scene);
   let camera, pitch, yaw, dirty = true;
@@ -425,6 +448,7 @@ export async function start(canvas) {
     observer.disconnect();
     contact.dispose();
     radiance?.dispose();
+    for (const mirror of mirrors) mirror.dispose();
     yarn.dispose();
     scene.traverse(o => { o.geometry?.dispose(); o.shadow?.dispose(); });
     for (const m of Object.values(mats)) { m.map?.dispose(); m.dispose(); }

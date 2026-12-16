@@ -11,6 +11,7 @@ from .yash_room_common import ALCOVE, BOX, CEIL_Z, DOOR, HINGE, LIGHT, ROLE, SOF
 # room-side knob between the open leaf and the right closet partition.
 ENTRY_LEFT, ENTRY_RIGHT = -0.46, 0.54
 LIGHTS_SPAWN = (-0.075, 0.085, -1.72, -1.53)
+SHELF_BACK = ALCOVE["left"] + 0.020
 SHELF_MID = (Y0 + ALCOVE["y"]) / 2
 BOARDS = (0.35, 0.71, 1.07, 1.43, 1.79, 2.15)  # top surfaces, estimated from walkthrough
 PLATE_Z = (BOARDS[2] + BOARDS[3] - 0.020) / 2
@@ -60,18 +61,22 @@ def _door(spec, w):
 
 
 def _plate(shelf):
-    """Duplex outlet and working rocker on the center post facing the open door."""
-    x, y, z = ENTRY_LEFT, SHELF_MID, PLATE_Z
+    """Duplex outlet and working rocker flush against the shelf back."""
+    x, y, z = SHELF_BACK, SHELF_MID, PLATE_Z
     plate = Body(shelf, "shelf_outlet", (x, y, z))
     plate.box(x, x + 0.007, y - 0.059, y + 0.059, z - 0.058, z + 0.058,
               "yr_plastic", "col", name="shelf_faceplate")
     socket, rocker = y - 0.024, y + 0.024
     for i, h in enumerate((z - 0.019, z + 0.019)):
+        plate.cyl((x + 0.007, socket, h), (x + 0.008, socket, h), 0.0167, "yr_shadow", "vis")
         plate.cyl((x + 0.007, socket, h), (x + 0.010, socket, h), 0.016, "yr_trim", "col",
                   name=f"outlet_{i}")
-        for dy in (-0.0064, 0.0064):
+        # Polarized pair and flat-topped ground aperture.
+        for dy, length in ((-0.0064, 0.010), (0.0064, 0.008)):
             plate.box(x + 0.010, x + 0.0106, socket + dy - 0.001, socket + dy + 0.001,
-                      h - 0.001, h + 0.007, "yr_black_matte", "vis")
+                      h + 0.003 - length/2, h + 0.003 + length/2, "yr_black_matte", "vis")
+        plate.box(x + 0.010, x + 0.0105, socket - 0.0026, socket + 0.0026,
+                  h - 0.009, h - 0.0065, "yr_black_matte", "vis")
         plate.cyl((x + 0.010, socket, h - 0.009), (x + 0.0106, socket, h - 0.009),
                   0.0026, "yr_black_matte", "vis")
     for sy, sz in ((socket, z), (rocker, z - 0.048), (rocker, z + 0.048)):
@@ -91,16 +96,6 @@ def _plate(shelf):
     sw.b.add_site(name="light_switch_paddle", pos=[0.007, 0, -0.021], size=[0.007, 0, 0], group=4)
 
 
-def _bottle(parent, name, x, y, z, radius, height, color, cap):
-    obj = Body(parent, name, (x, y, z))
-    obj.cyl((x, y, z), (x, y, z + height), radius, "yr_" + color, "col", mass=0.22)
-    _ell(obj, (x, y, z + height), (radius, radius, 0.018), "yr_" + color)
-    obj.cyl((x, y, z + height), (x, y, z + height + 0.028), radius * 0.71, "yr_" + cap, "col", mass=0.015)
-    for start, finish, mat in ((0.22, 0.72, "yr_label"), (0.58, 0.68, "yr_" + cap)):
-        obj.cyl((x, y, z + start * height), (x, y, z + finish * height), radius + start * 0.002, mat, "vis")
-    return obj
-
-
 def _shelf(spec, w):
     x0, x1, end = ALCOVE["left"], ENTRY_LEFT, ALCOVE["y"]
     m = SHELF_MID
@@ -108,15 +103,12 @@ def _shelf(spec, w):
     # Five open bays above a recessed dark plinth, from the first three
     # seconds of IMG_2639.mov. Heights and outlet mounting are estimates.
     a, b = Y0 + 0.022, end - 0.022
-    s.box(x0, x0 + 0.020, Y0, end, 0, BOARDS[-1], "yr_white", "col", name="shelf_back")
+    s.box(x0, SHELF_BACK, Y0, end, 0, BOARDS[-1], "yr_white", "col", name="shelf_back")
     for edge in (Y0, b):
-        s.box(x0 + 0.020, x1, edge, edge + 0.022, BOARDS[0] - 0.020, BOARDS[-1], "yr_white", "col")
-    s.box(x0 + 0.02, x1 - 0.06, a, b, 0, BOARDS[0] - 0.020, "yr_cove", "col")
+        s.box(SHELF_BACK, x1, edge, edge + 0.022, BOARDS[0] - 0.020, BOARDS[-1], "yr_white", "col")
+    s.box(SHELF_BACK, x1 - 0.06, a, b, 0, BOARDS[0] - 0.020, "yr_cove", "col")
     for i, height in enumerate(BOARDS):
-        s.box(x0 + 0.020, x1, a, b, height - 0.020, height, "yr_white", "col", name=f"shelf_board_{i}")
-    # A narrow center post keeps the faceplate flush with the leading edge
-    # and accessible between the two toiletry bins.
-    s.box(x0 + 0.020, x1, m - 0.075, m + 0.075, BOARDS[2], BOARDS[3] - 0.020, "yr_white", "col", name="shelf_center")
+        s.box(SHELF_BACK, x1, a, b, height - 0.020, height, "yr_white", "col", name=f"shelf_board_{i}")
     _plate(s)
 
     build_books(spec, s, BOARDS[1])
@@ -132,5 +124,5 @@ def build_entry(spec, w):
                                 (0.055, 0.041, 0.175, "lightbox_lens")):
         fixture.cyl((x, y, CEIL_Z - z0), (x, y, CEIL_Z - z1), radius, mat, "ceil",
                     name=mat if mat == "lightbox_lens" else None, shadow=False)
-    eye = (0.06, -0.985, 1.84)
-    w.b.add_camera(name="cam_shelf", pos=eye, quat=look_at_quat(eye, (-0.20, -1.68, PLATE_Z)), fovy=50)
+    eye = (0.20, -1.86, 1.78)
+    w.b.add_camera(name="cam_shelf", pos=eye, quat=look_at_quat(eye, (-0.37, -1.68, PLATE_Z)), fovy=52)

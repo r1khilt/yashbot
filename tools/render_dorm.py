@@ -130,12 +130,12 @@ def surface(name, desc, folder, on):
         bump(color, .003, .9)
         inputs["Sheen Weight"].default_value = .18
         inputs["Roughness"].default_value = .98
-    elif name in ("yr_mirror", "yr_brass", "yr_brushed", "yr_chrome", "yr_alu", "metal", "yr_laptop", "yr_closer"):
+    elif name in ("hd_ganesha_brass", "hd_study_metal", "yr_mirror", "yr_brass", "yr_brushed", "yr_chrome", "yr_alu", "metal", "yr_laptop", "yr_closer"):
         inputs["Metallic"].default_value = .94
         inputs["Roughness"].default_value = {"yr_mirror": .014, "yr_chrome": .18}.get(name, .3)
         if name == "yr_mirror":
             inputs["Base Color"].default_value = (.91, .94, .93, 1)
-    elif name in ("hd_smoked", "hd_purifier_controls", "yr_black", "yr_mw_glass", "yr_screen_off", "yr_microwave_front", "yr_fridge_front"):
+    elif name in ("hd_glass_display", "hd_device_control", "hd_smoked", "hd_purifier_controls", "yr_black", "yr_mw_glass", "yr_screen_off", "yr_microwave_front", "yr_fridge_front"):
         inputs["Roughness"].default_value = .19
         inputs["Coat Weight"].default_value = .4
     elif name.startswith("hd_pack_") or name in ("hd_abs", "yr_fan"):
@@ -144,8 +144,15 @@ def surface(name, desc, folder, on):
                                   "denim", "towel", "tackboard", "navy", "charcoal", "teal", "royal", "cream",
                                   "khaki", "rust", "olive", "jersey", "hoodie", "garment")):
         bump(noise(680, -260), .00066, .66)
-        inputs["Sheen Weight"].default_value = .24
-        inputs["Roughness"].default_value = .55 if "puffer" in name else .85
+        finish = {"hd_cloth_cotton": (.84, .14), "hd_cloth_fleece": (.93, .26),
+                  "hd_cloth_puffer_shell": (.34, .045), "hd_cloth_twill": (.69, .08)}
+        inputs["Roughness"].default_value, inputs["Sheen Weight"].default_value = finish.get(name, (.85, .18))
+    if name == "hd_desk_strip" and on:
+        inputs["Emission Color"].default_value = (1, .89, .73, 1)
+        inputs["Emission Strength"].default_value = 2.4
+    if name == "hd_device_led":
+        inputs["Emission Color"].default_value = (1, .033, .017, 1)
+        inputs["Emission Strength"].default_value = 2.1
     if name in ("hd_glazing", "yr_clear_bin"):
         inputs["Alpha"].default_value = .038 if name == "hd_glazing" else .28
         inputs["Roughness"].default_value = .08 if name == "hd_glazing" else .25
@@ -268,7 +275,7 @@ def assemble(meta, folder):
         if g["group"] == 1:
             obj["ceiling"] = True
 
-    focus = {"cam_switch": .70, "cam_desk": 1.71, "cam_threshold": 1.26, "cam_entry": 2.1,
+    focus = {"cam_switch": .797, "cam_desk": 1.39, "cam_plants": .34, "cam_cart": 1.46, "cam_lamp": 1.48, "cam_threshold": 1.26, "cam_entry": 2.1,
              "cam_interior": 2.1, "cam_wardrobe": 1.01, "cam_purifier": .845, "cam_fan": .64,
              "cam_clamp": 1.16, "cam_bunk": 1.95}
     for name, c in meta["cameras"].items():
@@ -306,6 +313,8 @@ def lighting(on):
     light("Low sun", (-1.9, 4, 2.6), (.3, -.5, .55), 10.5, (1, .615, .308), 1.65, sun=True)
     light("Corridor", (0, -2.97, 2.45), (0, -2, 0), 42, (1, .72, .48), 1.4, .32)
     if on:
+        light("Return wall bounce", (-1.19, -.65, 1.09), (-2.07, -.98, .86), 2.6, (1, .87, .73), 1.05, .73)
+        light("Wardrobe bounce", (1.48, -.54, 1.65), (1.45, -1.83, 1.41), 3.2, (1, .88, .74), 1.16, .85)
         light("Ceiling bounce", (0, .1, 2.47), (0, -1.75, 1.40), 10, (1, .82, .68), 2.6, 1.74)
         light("Flush mount", (0, -.15, 2.79), (0, -.15, 0), 25, (1, .73, .47), .36)
 

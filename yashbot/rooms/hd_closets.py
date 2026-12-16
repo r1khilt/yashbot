@@ -12,9 +12,11 @@ import numpy as np
 
 from .hd_storage import build_storage
 from .hd_garments import folded_shirt, hang_clothes, hanging_towel
-from .hd_entry import ENTRY_RIGHT, _bottle
-from .yash_room import ROD_Y, ROD_Z, SHELF_Z, _ell, _soft
-from .yash_room_common import (ALCOVE, CART, CLOSET_CLOTHES, CLOSET_Y, CORNER_BAG, LEFT_DRESSER,
+from .hd_cart import build_cart
+from .hd_entry import ENTRY_RIGHT
+from .hd_toiletries import _Item, _pump
+from .yash_room import ROD_Y, ROD_Z, SHELF_Z, _soft
+from .yash_room_common import (ALCOVE, CLOSET_CLOTHES, CLOSET_Y, CORNER_BAG, LEFT_DRESSER,
                                RIGHT_DRESSERS, SOFFIT_Z, TOWELS, X0, X1, Y0, Body)
 
 
@@ -79,44 +81,64 @@ def _dresser_top(spec, w):
     for i, color in enumerate(("charcoal", "white_cloth", "red")):
         x = -0.861 + 0.008 * sin(i)
         folded_shirt(spec, w, i, color, x, -1.74, z + .054*i)
-    _bottle(w, "dresser_lotion", -1.066, -1.644, z, 0.039, 0.183, "cream", "white")
-    _bottle(w, "dresser_tonic", -1.18, -1.75, z, 0.029, 0.108, "black_matte", "brushed")
-    _bottle(w, "dresser_deodorant", -1.218, -1.611, z, 0.032, 0.116, "red", "cream")
+    _pump(_Item(spec, w, "dresser_lotion", -1.066, -1.624, z, 1.3),
+          0, "hd_pack_ivory", "hd_pack_blue", 160)
+    tonic = _Item(spec, w, "dresser_tonic", -1.154, -1.683, z, 1.65)
+    tonic.shell([(0, 1, 1), (0, 21, 21), (3, 26, 26), (90, 26, 26), (98, 24, 24),
+                 (102, 15, 15), (104, 1, 1)], "yr_black", label=(3, 33, 91))
+    tonic.cap(102, 26, 18, "yr_black_matte", flutes=True)
+    tonic.contact(.025, .025, .128)
+    stick = _Item(spec, w, "dresser_deodorant", -1.235, -1.585, z, 1.2)
+    stick.shell([(0, 1, 1), (0, 17, 26), (5, 19, 30), (80, 20, 32), (87, 18, 31),
+                 (88, 1, 1)], "yr_red", power=3, label=(7, 4, 79))
+    stick.shell([(85, 20, 32), (112, 21, 33), (123, 17, 29), (125, 1, 1)], "yr_clear_bin", power=3)
+    stick.contact(.020, .031, .125)
 
 
-def _towel_bar(spec, w):
-    y0, y1, z = TOWELS["y0"], TOWELS["y1"], TOWELS["z1"] - 0.08
-    m = Body(w, "closet_mirror")
-    m.box(X0, X0 + 0.008, y0 + 0.06, y1 - 0.06, 1.12, 1.78, "yr_brushed", "col")
-    m.box(X0 + 0.008, X0 + 0.011, y0 + 0.07, y1 - 0.07, 1.13, 1.77, "yr_mirror", "col")
-    b = Body(w, "towel_bar")
-    x = X0 + 0.06
-    b.cyl((x, y0 + 0.02, z), (x, y1 - 0.02, z), 0.010, "yr_chrome", "col")
-    for y in (y0 + 0.02, y1 - 0.02):
-        b.cyl((X0, y, z), (x, y, z), 0.012, "yr_chrome", "col")
-    for i, (y, low, color) in enumerate(((-1.11, 0.36, "gray_cloth"), (-0.87, 0.50, "charcoal"))):
-        hanging_towel(spec, w, i, color, x, y, z, low)
+def _mirrors(spec, w):
+    """Opposed side-wall mirrors and stainless return rails (10.22 s and 43.16 s)."""
+    for side, wall, direction in (("loft", X0, 1), ("bunk", X1, -1)):
+        center = (TOWELS["y0"] + TOWELS["y1"])/2
+        p = wall + .011*direction
+        mirror = Body(w, side + "_mirror", (wall, center, 1.487))
+        mirror.box(wall, p, center-.235, center+.235, 1.135, 1.839, "yr_brushed", "col")
+        mirror.box(p, p+.004*direction, center-.231, center+.231, 1.139, 1.835,
+                   "yr_mirror", "col", name=side + "_mirror_glass")
+        for offset in (-.165, .165):
+            for height in (1.138, 1.836):
+                y = center + offset
+                mirror.box(p, p+.006*direction, y-.011, y+.011, height-.005, height+.005,
+                           "yr_chrome", "vis")
+        x = wall + .060*direction
+        z = TOWELS["z1"] - .08
+        rail = Body(w, side + "_towel_bar", (x, center, z))
+        rail.cyl((x, center-.238, z), (x, center+.238, z), .010, "yr_brushed", "col",
+                 name=side + "_towel_rail")
+        for y, turn in ((center-.238, -1), (center+.238, 1)):
+            # Brushed round escutcheons, ferrule and a continuous bent tube.
+            y += turn*.024
+            for start, end, radius, mat in [(0, .005, .036, "yr_brushed"),
+                                            (.005, .011, .030, "yr_chrome"),
+                                            (.011, .036, .010, "yr_brushed")]:
+                rail.cyl((wall+direction*start, y, z), (wall+direction*end, y, z), radius, mat, "col")
+            theta = np.linspace(0, np.pi/2, 10)
+            pts = [(wall+direction*(.036+.024*np.sin(t)), y+turn*.024*(np.cos(t)-1), z) for t in theta]
+            for a, b in zip(pts, pts[1:]):
+                rail.cyl(a, b, .010, "yr_brushed", "vis")
+            rail.cyl(pts[0], pts[-1], .011, name=side + "_rail_return_" + str(turn))
+        if side == "loft":
+            hanging_towel(spec, w, 0, "gray_cloth", x, -1.106, z, .145)
+            hanging_towel(spec, w, 1, "charcoal", x, -.872, z, .186)
+        else:
+            hanging_towel(spec, w, 2, "gray_cloth", x, -1.104, z, .24)
 
 
 def _cart(spec, w):
     b = Body(w, "corner_duffel")
-    _soft(spec, b, (1.97, -1.43, 0.21), (0.14, 0.27, 0.21), "yr_black_cloth", e=0.55)
-    _soft(spec, b, (1.98, -1.25, 0.42), (0.07, 0.09, 0.10), "yr_white_cloth", e=0.7, name="duffel_towel")
-    b.box(CORNER_BAG["x0"], X1, -1.69, CORNER_BAG["y1"], 0, CORNER_BAG["h"])
-    c = Body(w, "cart")
-    x0, x1, y0, y1 = CART["x0"], CART["x1"], CART["y0"], CART["y1"]
-    for x in (x0 + 0.02, x1 - 0.02):
-        for y in (y0 + 0.02, y1 - 0.02):
-            c.cyl((x, y, 0.03), (x, y, CART["h"] - 0.04), 0.009, "yr_cart", "col")
-            _ell(c, (x, y, 0.025), 0.025, "yr_chair_black", "col")
-    for i, z in enumerate((0.12, 0.42, CART["h"] - 0.06)):
-        c.box(x0, x1, y0, y1, z, z + 0.012, "yr_cart", "col", name=f"cart_level_{i}")
-        for y in (y0, y1):
-            c.cyl((x0, y, z + 0.04), (x1, y, z + 0.04), 0.004, "yr_cart", "col")
-    c.box(x0 + 0.03, x1 - 0.03, y0 + 0.03, y1 - 0.03, CART["h"] - 0.048, CART["h"], "yr_tray", "col",
-          name="cart_tray")
-    _soft(spec, c, (1.83, -0.99, 0.22), (0.18, 0.092, 0.09), "yr_khaki", e=0.4, name="cart_bag")
-    c.box(1.65, 2.01, -1.08, -0.90, 0.132, 0.31)
+    _soft(spec, b, (1.932, -1.43, 0.21), (0.108, 0.27, 0.21), "yr_black_cloth", e=0.55)
+    _soft(spec, b, (1.956, -1.25, 0.42), (0.07, 0.09, 0.10), "yr_white_cloth", e=0.7, name="duffel_towel")
+    b.box(CORNER_BAG["x0"], 2.04, -1.69, CORNER_BAG["y1"], 0, CORNER_BAG["h"])
+    build_cart(spec, w)
 
 
 def build_closets(spec, w):
@@ -132,5 +154,5 @@ def build_closets(spec, w):
     _dresser(w, "dresser_right", mid + 0.003, rd["x1"], rd["h"])
     _dresser_top(spec, w)
     build_storage(spec, w)
-    _towel_bar(spec, w)
+    _mirrors(spec, w)
     _cart(spec, w)

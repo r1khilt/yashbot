@@ -46,7 +46,7 @@ class _Item:
                            inertia=mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL)
         self.local._add("vis", material, key, True, None, type=MESH, meshname=key)
 
-    def shell(self, sections, mat, *, power=2, label=None, flutes=False, fabric=False):
+    def shell(self, sections, mat, *, power=2, label=None, flutes=False, fabric=False, crimp=False):
         """Horizontal cross sections (height, depth radius, width radius, optional offsets)."""
         t = np.linspace(-pi, pi, 128 if flutes else 56, endpoint=False)
         xy = np.array([np.cos(t), np.sin(t)])
@@ -58,6 +58,9 @@ class _Item:
             x, y = offset or (0, 0)
             rings.append(np.column_stack([x + rx*xy[0], y + ry*xy[1], np.full(len(t), z)]))
         rings = np.array(rings)
+        if crimp:
+            # Fine ridges pressed into the folded top seal of a squeeze tube.
+            rings[-3:-1, :, 0] *= 1 + .35 * np.cos(rings[-3:-1, :, 1] * pi)
         if fabric:
             x, y, z = rings.transpose(2, 0, 1)
             x += 2.4 * np.sin(0.084*y+0.017*z) + 1.7 * np.cos(0.13*z+0.023*y)
@@ -121,7 +124,7 @@ def _tube(tube, tile, height, cap, lean):
     tube.shell([(21, 13, 13), (24, 19, 20), (30, 21, 23), (54, 19, 27, 0, lean*.25),
                 (height*.7, 11, 30, 0, lean*.6), (height-10, 2.5, 32, 0, lean),
                 (height-6, 0.8, 32, 0, lean), (height, 0.8, 32, 0, lean), (height, 0.2, 0.2, 0, lean)],
-               cap, label=(tile, 23, height-8))
+               cap, label=(tile, 23, height-8), crimp=True)
     tube.contact(0.018, 0.028, height/1000)
 
 
@@ -147,10 +150,15 @@ def _trays(spec, shelf, z):
                  (101, 97, 113), (103, 94, 110), (101, 91, 107), (9, 77, 94), (5, 74, 91), (5, 1, 1)],
                 "yr_clear_bin", power=7)
     right.shell([(94, 95, 111), (97, 98, 114), (101, 98, 114), (103, 95, 111)], "yr_liner_edge", power=7)
-    right.trim([(-15, -111, 89), (-27, -110, 134), (-45, -104, 191), (-66, -85, 244),
-                (-68, -47, 252), (-68, 60, 252), (-62, 91, 244), (-40, 106, 192),
-                (-28, 110, 128), (-15, 111, 89)], (3, 11), "yr_liner_edge")
+    # The carry grip spans the central divider, leaving both pockets open.
+    for y in (-107, 107):
+        right.trim([(-53, y, 92), (-23, y, 108), (17, y, 98), (25, y, 95)],
+                   (5, 3), "yr_liner_edge")
+    right.trim([(90, -75, 96), (91, -57, 100), (91, -46, 133), (90, -43, 167),
+                (90, -23, 172), (90, 27, 172), (90, 45, 165), (90, 49, 121),
+                (90, 58, 104), (90, 75, 96)], (7, 3), "yr_liner_edge")
     right.contact(.08, .097, .005)
+    right.local.box(.087, .093, -.041, .041, .165, .178)
     for side in (-1, 1):
         right.local.box(side*.085, side*.09, -.104, .104, .005, .102)
         right.local.box(-.085, .085, side*.101, side*.106, .005, .102)
@@ -167,8 +175,22 @@ def _trays(spec, shelf, z):
     tonic.shell([(0, 1, 1), (0, 23, 23), (4, 25, 25), (133, 25, 25), (138, 23, 23),
                  (144, 16, 16), (145, 10, 10), (145, 1, 1)], "yr_black", label=(3, 54, 130))
     tonic.cap(143, 18, 13, "yr_black", flutes=True)
-    tonic.cap(159, 22, 8, "yr_black")
+    tonic.shell([(159, 7, 7), (163, 7, 7), (169, 6, 6), (179, 6, 6),
+                 (182, 5, 5), (184, 3, 3), (184, .1, .1)], "yr_black_matte")
     tonic.contact(.025, .025, .18)
+
+    # Soft black pouch tucked against the back of the caddy. The cloth fans
+    # out above the taller bottles and folds toward the handle at the top.
+    pouch = _Item(spec, right.body, "tray_pouch", -.640, -1.498, z+.005)
+    pouch.shell([(0, 1, 1), (1, 4, 26), (60, 6, 36), (151, 8, 38), (191, 9, 53, -2, -12),
+                 (224, 14, 78, -2, -13), (240, 23, 81, 11, -11), (252, 20, 68, 19, -1),
+                 (271, 18, 42, 28, 15), (285, 12, 21, 28, 28), (291, .5, .5, 26, 31)],
+                "yr_black_cloth", power=3, fabric=True)
+    pouch.trim([(-2, -89, 224), (21, -72, 239), (35, -49, 255), (40, -17, 266),
+                (34, 23, 289), (31, 43, 286), (27, 60, 266), (15, 68, 239)], (2, 2), "yr_charcoal")
+    pouch.trim([(21, -72, 239), (31, -73, 234), (42, -74, 215)], (2, 3), "yr_brushed")
+    pouch.contact(.007, .036, .218)
+    pouch.local.box(-.013, .039, -.080, .059, .218, .267)
     for i, (y, color, lean) in enumerate(((-1.609, "hd_pack_blue", .03), (-1.447, "hd_pack_ivory", -.04))):
         brush = _Item(spec, right.body, f"tray_brush_{i}", -.544, y, z+.005)
         brush.trim([(0, 0, 2), (2, 0, 42), (3, 1, 110), (6, lean*90, 160),
@@ -205,6 +227,19 @@ def _supplies(spec, world, shelf, z):
     wax.cap(44, 12, 45, "yr_black", flutes=True)
     wax.contact(.043, .043, .056)
 
+    cologne = _Item(spec, shelf, "shelf_cologne", -.508, -1.753, z, -.41)
+    cologne.shell([(0, .1, .1), (0, 21, 27), (6, 26, 32), (38, 30, 36), (73, 28, 35),
+                   (89, 23, 31), (101, 14, 16), (102, 2, 2)], "yr_black", power=4, flutes=True)
+    cologne.local.cyl((.028, 0, .060), (.030, 0, .060), .014, "yr_brass", "vis")
+    cologne.local.cyl((.030, 0, .060), (.031, 0, .060), .012, "yr_black_matte", "vis")
+    cologne.trim([(31, -7, 66), (31, 1, 50), (31, 7, 66)], (.9, .9), "yr_brass")
+    cologne.cap(101, 15, 13, "yr_black")
+    cologne.cap(116, 4, 11, "yr_brushed")
+    cologne.cap(120, 18, 10, "yr_black_matte")
+    cologne.local.cyl((.009, 0, .131), (.0105, 0, .131), .0022, "yr_brushed", "vis")
+    cologne.contact(.028, .034, .094)
+    cologne.local.cyl((0, 0, .094), (0, 0, .138), .012)
+
     for name, parent, x, y, yaw, tile, loose in (
         ("shelf_stick", shelf, -.543, -1.683, .26, 13, False),
         ("shelf_deodorant", world, -.53, -1.565, -.18, 10, True),
@@ -225,8 +260,25 @@ def _supplies(spec, world, shelf, z):
     spray.cap(193, 7, 17, "hd_pack_lemon")
     spray.local.cyl((0, 0, 0), (0, 0, .196), .029, mass=.18)
 
+    # Pale handle lying along the front lip below the spray.
+    razor = _Item(spec, shelf, "shelf_razor", -.483, -1.494, z, .04)
+    razor.trim([(0, -65, 6), (0, -48, 6), (0, -22, 9), (0, 17, 8),
+                (0, 36, 5), (0, 55, 6)], (5, 7), "yr_liner_edge")
+    razor.trim([(4, -60, 9), (5, -43, 9), (5, -22, 11), (5, 17, 10), (4, 33, 8)],
+               (1.8, 2.3), "hd_pack_blue")
+    razor.local.box(-.019, .019, .050, .068, 0, .010, "yr_plastic", "col")
+    razor.local.box(-.018, .018, .064, .067, .010, .012, "hd_pack_red", "vis")
+    for y in (.054, .057, .060):
+        razor.local.box(-.017, .017, y, y+.001, .010, .011, "yr_brushed", "vis")
+    razor.local.box(-.007, .007, -.065, .050, .002, .012)
+
 
 def _top(spec, shelf, z):
+    packet = _Item(spec, shelf, "shelf_sponges", -.515, -2.008, z, .23)
+    packet.shell([(0, 1, 1), (0, 21, 32), (3, 23, 34), (48, 22, 34), (113, 23, 34),
+                  (116, 22, 33), (120, 3, 33), (124, 1, 32), (124, .1, .1)],
+                 "hd_pack_lemon", power=7, label=(6, 2, 113))
+    packet.contact(.022, .033, .116)
     cleaner = _Item(spec, shelf, "shelf_cleaner", -.583, -1.963, z, .25)
     cleaner.shell([(0, 1, 1), (0, 27, 41), (6, 34, 46), (47, 34, 45),
                    (74, 32, 43), (117, 21, 28, 0, 11), (152, 16, 17, 0, 11),
@@ -236,6 +288,8 @@ def _top(spec, shelf, z):
                   (0, -54, 236)], (12, 18), "hd_pack_blue")
     cleaner.trim([(0, -19, 225), (0, -27, 214), (0, -32, 200), (0, -45, 186)], (4, 8), "hd_pack_blue")
     cleaner.local.cyl((0, -.064, .236), (0, -.047, .236), .012, "hd_pack_blue", "col")
+    cleaner.local.cyl((0, -.065, .236), (0, -.064, .236), .008, "yr_plastic", "vis")
+    cleaner.local.cyl((0, -.066, .236), (0, -.065, .236), .002, "yr_shadow", "vis")
     cleaner.contact(.033, .042, .217)
     _pump(_Item(spec, shelf, "shelf_lotion", -.534, -1.853, z, .09),
           0, "hd_pack_ivory", "hd_pack_olive", 239)
@@ -254,6 +308,8 @@ def _top(spec, shelf, z):
                    (74*side, 94, 156)], (10, 2.3), "yr_black_cloth")
         case.trim([(side*3, -164, 151), (side*3, -141, 183), (side*3, -100, 186),
                    (side*3, 80, 186), (side*3, 138, 182), (side*3, 165, 151)], (2.7, 2.2), "yr_charcoal")
+        case.trim([(79, side*148, 14), (88, side*141, 71), (78, side*143, 146),
+                   (72, side*134, 164), (66, side*119, 172), (66, 0, 172)], (4, 4), "yr_black_cloth")
     case.local.box(-.007, .007, -.118, -.084, .185, .190, "yr_brushed", "vis")
     case.contact(.085, .169, .176)
 

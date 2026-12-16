@@ -49,8 +49,9 @@ def build(three, rebuild, photos):
     (SITE / "photos").mkdir(exist_ok=True)
     shutil.copy(UI / "index.html", SITE)
     shutil.copy(UI / "contact-light.js", SITE)
-    quad = (three / "examples/jsm/postprocessing/Pass.js").read_text()
-    (SITE / "Pass.js").write_text(quad.replace("from 'three'", "from '/three.js'"))
+    for addon in ("postprocessing/Pass.js", "objects/Reflector.js"):
+        code = (three / "examples/jsm" / addon).read_text()
+        (SITE / Path(addon).name).write_text(code.replace("from 'three'", "from '/three.js'"))
     shutil.copy(three / "build/three.module.min.js", SITE / "three.js")
     shutil.copy(three / "LICENSE", SITE / "three-LICENSE.txt")
     if rebuild:
@@ -66,10 +67,19 @@ def build(three, rebuild, photos):
             dest = SITE / "photos" / path.stem[4:]
             if dest.with_suffix(".png").exists() and dest.with_suffix(".png").stat().st_mtime >= path.stat().st_mtime:
                 continue
+            # Blender can still be writing when a watcher notices the new mtime.
+            with path.open("rb") as image_file:
+                if path.stat().st_size < 12:
+                    raise OSError(f"Waiting for {path}")
+                image_file.seek(-12, 2)
+                if image_file.read(8) != b"\0\0\0\0IEND":
+                    raise OSError(f"Waiting for {path}")
             with Image.open(path) as im:
                 im.thumbnail((2800, 1575))
-                im.convert("RGB").save(dest.with_suffix(".jpg"), quality=95, subsampling=0)
-            shutil.copy2(path, dest.with_suffix(".png"))
+                im.convert("RGB").save(dest.with_suffix(".tmp"), format="JPEG", quality=95, subsampling=0)
+            dest.with_suffix(".tmp").replace(dest.with_suffix(".jpg"))
+            shutil.copy2(path, dest.with_suffix(".tmp"))
+            dest.with_suffix(".tmp").replace(dest.with_suffix(".png"))
     manifest = {p.stem: p.stat().st_mtime for p in (SITE / "photos").glob("*.jpg")}
     manifest.update({p.stem+"_full": True for p in (SITE / "photos").glob("*.png")})
     shutil.copy(UI / "live.js", SITE)
@@ -95,7 +105,7 @@ if __name__ == "__main__":
         if current != old:
             try:
                 build(args.three, current[0] != old[0], current[2] != old[2])
-            except (OSError, subprocess.CalledProcessError) as error:
+            except (OSError, SyntaxError, subprocess.CalledProcessError) as error:
                 if not args.watch:
                     raise
                 print(error, file=sys.stderr)

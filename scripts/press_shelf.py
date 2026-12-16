@@ -16,6 +16,7 @@ import numpy as np
 from yashbot import YashBotEnv
 from yashbot.env import CTRL_DT, MAX_LIN_VEL, MAX_YAW_RATE
 from yashbot.tasks import wrap
+from yashbot.rooms.hd_entry import ENTRY_LEFT, SHELF_BACK
 
 INDEX = "left_hand_index_1_link"
 TIP = np.array([0.052, 0.0028, 0.0])  # farthest point on the Dex3 distal phalanx, in its local frame
@@ -53,27 +54,36 @@ def _aim(env, target, pose):
 def shelf_actions(env):
     """Yield normalized holonomic actions after a lights_off reset."""
     target = env.data.site("light_switch_paddle").xpos.copy()
-    # Line up the left shoulder with the rocker, leaving room to swing the arm up.
-    stance = target[:2] + [0.504, 0.16]
-    for _ in range(45):
-        a = np.zeros(env.action_space.shape)
-        rot = env.base_rot[:2, :2]
-        a[:2] = (stance - env.data.qpos[:2]) @ rot / (MAX_LIN_VEL * CTRL_DT * 4)
-        yaw = np.arctan2(rot[1, 0], rot[0, 0])
-        a[2] = wrap(np.pi - yaw) / (MAX_YAW_RATE * CTRL_DT * 4)
-        yield a.clip(-1, 1)
+    # First raise the hand in the aisle. Advance through the opening at
+    # paddle height, keeping clear of the shelf boards and toiletries.
+    reach = target[:2] + [0.504, 0.16]
+    depth = ENTRY_LEFT - SHELF_BACK
 
+    def steer(stance, steps, held):
+        for _ in range(steps):
+            a = held.copy()
+            rot = env.base_rot[:2, :2]
+            a[:2] = (stance - env.data.qpos[:2]) @ rot / (MAX_LIN_VEL * CTRL_DT * 4)
+            yaw = np.arctan2(rot[1, 0], rot[0, 0])
+            a[2] = wrap(np.pi - yaw) / (MAX_YAW_RATE * CTRL_DT * 4)
+            yield a.clip(-1, 1)
+
+    yield from steer(reach + [depth, 0], 40, np.zeros(env.action_space.shape))
     pose = env._stand.copy()
     pose[3:10] = [-0.9, 0.15, 0, -0.6, 0, 1, 0]  # elbow down
-    pose[20:22] = -1.0  # curl the left middle finger away from the faceplate
+    pose[20:22] = -0.55  # curl the left middle finger away from the faceplate
     start = env._stand
     # Raise, approach, press the lower half, release.
-    for dx, dz, steps in ((0.083, -0.005, 70), (0.020, -0.005, 30), (-0.009, -0.001, 30), (0.065, 0, 30)):
+    waypoints = ((0.083 + depth, -0.005, 70), (0.020, -0.005, 30), (-0.009, -0.001, 30), (0.065, 0, 30))
+    for i, (dx, dz, steps) in enumerate(waypoints):
         pose, end = _aim(env, target + [dx, 0, dz], pose)
         for t in np.linspace(0, 1, steps):
             delta = (1 - t) * start + t * end - env._stand
             scale = np.where(delta > 0, env._up, env._down)
-            yield np.r_[np.zeros(5), delta / np.maximum(scale, 1e-8)].clip(-1, 1)
+            action = np.r_[np.zeros(5), delta / np.maximum(scale, 1e-8)].clip(-1, 1)
+            yield action
+        if i == 0:
+            yield from steer(reach, 40, action)
         start = end
 
 
