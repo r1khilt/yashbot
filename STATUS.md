@@ -4,12 +4,13 @@ This is a shared coordination file for everyone working on this repo, humans and
 sessions alike. **Read it before you start; update it when you claim, finish, or block on
 something.**
 
-_Last updated: 2026-12-04 by Rikhil's Claude session (scan room + Yash skin landed)._
+_Last updated: 2026-12-15 by Rikhil's Codex (measured HD dorm in progress)._
 
 ## Ownership
 
 | Area | Files | Owner | Status |
 |---|---|---|---|
+| Measured HD dorm | New HD room, EECS Time assets, render/export tools and tests, room registration, HD guide and previews | Rikhil's Codex | In progress |
 | Scene / robot / infra | `yashbot/scene.py`, `yashbot/robot.py`, `pyproject.toml`, `README.md`, `STATUS.md` | Rikhil's Claude | done |
 | Room model | `yashbot/rooms/units_triple.py`, constants in `yashbot/spec.py` | Rikhil's Claude (room agent) | ✅ done: full room, movable chairs, light switch really darkens the room |
 | Env + tasks | `yashbot/env.py`, `yashbot/tasks.py`, `yashbot/__init__.py`, `tests/test_env.py`, `scripts/rollout.py` | Rikhil's Claude (env agent) | ✅ done: 5 tasks, holonomic and free base modes, crouch/lean |
