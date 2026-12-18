@@ -8,7 +8,7 @@ replica of our Berkeley dorm.
 [![YashBot in the aisle of our Berkeley triple, with the loft desk on the left and the bunk on the right](media/yashbot_hd.jpg)](docs/dorm_hd.md)
 
 The [number on his back](media/yash_skin_back.png) is 0, for the days he's spent in the room.
-Yash wears fake Yeezys, so we gave YashBot [the same slides](media/dorm_hd/slides.jpg).
+Yash wears real Yeezys, so we gave YashBot [the same slides](media/dorm_hd/slides.jpg).
 
 ## Two chores in our dorm
 
